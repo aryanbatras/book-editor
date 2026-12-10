@@ -1,0 +1,31 @@
+title: The Book of Examples
+subtitle: A short demonstration
+author: A. Writer
+edition: First edition, 2026
+language: en
+format: markdown
+trim:
+  width: 5in
+  height: 8in
+margins:
+  top: 0.76in
+  bottom: 0.76in
+  inside: 0.76in
+  outside: 0.6in
+  gutter: 0.14in
+typography:
+  body_font: Charter
+  display_font: Baskerville
+  body_size: 9.0
+  body_leading: 0.975
+  poem_size: 9.2
+  chapter_opening: plain
+  first_line_indent: 0.18in
+front_matter:
+  title_page: true
+  copyright: true
+  copyright_text: ''
+  dedication: For the reader.
+  contents: true
+output:
+  basename: the-book-of-examples
