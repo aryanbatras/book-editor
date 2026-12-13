@@ -154,8 +154,9 @@ label: `PREFACE`, `FOREWORD`, `ACKNOWLEDGEMENTS`, `INTRODUCTION`, and
 `DEDICATION` go to front matter; `EPILOGUE`, `AFTERWORD`, `APPENDIX`,
 `GLOSSARY`, `BIBLIOGRAPHY`, and `INDEX` go to back matter.
 
-Exports and imports round-trip: readable Markdown, engine Markdown with
-delimiters and a `<!-- book-section -->` separator, `@@` source, text, JSON.
+Engine Markdown (with a `<!-- book-section -->` separator) and `@@` source both
+import again. Readable Markdown, text, and JSON are outputs, not imports; JSON
+returns through the backup restore.
 
 ## 7. Local UI
 

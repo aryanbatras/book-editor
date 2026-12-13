@@ -124,9 +124,9 @@ Use **Import** on the library page with a path, or paste the text. The importer
 reads the `@@` annotation format, Markdown sections, and the engine Markdown
 that this app exports. The source file is not changed.
 
-Every export imports again: Markdown, engine Markdown, `@@` source, text, and
-JSON. The round trip keeps the part kinds, the block kinds, the code
-languages, and the code text.
+Engine Markdown and `@@` source import again, and the round trip keeps the part
+kinds, the block kinds, the code languages, and the code text. Readable
+Markdown and text are for readers, and JSON is for the backup restore.
 
 The Book of Rose was used as the test case:
 
