@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
+import { coverPreset } from "./cover";
 import { engineJson } from "./engine";
 import {
   annotationsSource,
@@ -11,6 +12,7 @@ import {
   sectionMarkdown,
   sectionMarkdownForReaders,
   sectionText,
+  type CoverInfo,
 } from "./format";
 import { BookError, bookRoot, findEntry, loadBook, saveBook } from "./store";
 import type { Book, Section } from "./model";
@@ -20,7 +22,12 @@ export type BuildResult = {
   pdf: string | null;
   pages: number | null;
   warnings: string[];
+  preview?: string[];
+  build?: string;
+  buildHistory?: BuildRecord[];
 };
+
+export type BuildRecord = { name: string; at: string; docx: boolean; pdf: boolean };
 
 export type Doctor = {
   python: string;
@@ -30,8 +37,44 @@ export type Doctor = {
   docx: string;
 };
 
+/** Copy the chosen cover into the project so the compiler can print it. */
+async function placeCover(book: Book, root: string): Promise<CoverInfo> {
+  const preset = coverPreset(book.coverPreset);
+  const assets = path.join(root, "assets");
+  await fs.mkdir(assets, { recursive: true });
+  let source: string | null = null;
+  let name = "cover.jpg";
+
+  if (book.coverFile) {
+    source = path.join(root, path.basename(book.coverFile));
+    name = `cover${path.extname(source) || ".jpg"}`;
+  } else if (preset) {
+    source = path.join(process.cwd(), "public", "covers", `${preset.key}.jpg`);
+  }
+
+  if (source) {
+    const data = await fs.readFile(source).catch(() => null);
+    if (data) {
+      await fs.writeFile(path.join(assets, name), data);
+      return {
+        image: `assets/${name}`,
+        background: preset?.bg ?? "#20201f",
+        ink: preset?.ink ?? "#fffaf3",
+      };
+    }
+  }
+
+  const palette = preset ? { bg: preset.bg, ink: preset.ink } : null;
+  return {
+    image: "",
+    background: palette?.bg ?? "#c8322a",
+    ink: palette?.ink ?? "#fff6f2",
+  };
+}
+
 async function writeEngineProject(book: Book, root: string): Promise<void> {
-  const { config, files } = engineFiles(book);
+  const cover = await placeCover(book, root);
+  const { config, files } = engineFiles(book, cover);
   const manuscript = path.join(root, "manuscript");
   await fs.mkdir(manuscript, { recursive: true });
   await fs.mkdir(path.join(root, "out"), { recursive: true });
@@ -44,24 +87,81 @@ async function writeEngineProject(book: Book, root: string): Promise<void> {
   }
 }
 
+async function keepBuild(root: string, result: BuildResult): Promise<string> {
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const folder = path.join(root, "out", "history", stamp);
+  await fs.mkdir(folder, { recursive: true });
+  for (const file of [result.docx, result.pdf]) {
+    if (!file) continue;
+    await fs.copyFile(file, path.join(folder, path.basename(file))).catch(() => null);
+  }
+  const all = (await fs.readdir(path.join(root, "out", "history"))).sort();
+  for (const old of all.slice(0, Math.max(0, all.length - 10))) {
+    await fs.rm(path.join(root, "out", "history", old), { recursive: true, force: true });
+  }
+  return stamp;
+}
+
+export async function listBuilds(slug: string): Promise<BuildRecord[]> {
+  const root = await bookRoot(slug);
+  const folder = path.join(root, "out", "history");
+  const names = await fs.readdir(folder).catch(() => [] as string[]);
+  const rows: BuildRecord[] = [];
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  for (const name of names.sort().reverse().slice(0, 10)) {
+    const files = await fs.readdir(path.join(folder, name)).catch(() => [] as string[]);
+    const [day = "", clock = ""] = name.split("T");
+    const [year = "", month = "", date = ""] = day.split("-");
+    rows.push({
+      name,
+      at: `${date} ${months[Number(month) - 1] ?? month} ${year}, ${clock.slice(0, 2)}:${clock.slice(3, 5)}`,
+      docx: files.some((file) => file.endsWith(".docx")),
+      pdf: files.some((file) => file.endsWith(".pdf")),
+    });
+  }
+  return rows;
+}
+
 export async function buildBook(slug: string, format: "docx" | "pdf" | "both"): Promise<BuildResult> {
   const book = await loadBook(slug);
   if (!book.sections.length) throw new BookError("Add a section before you build.", "empty_book");
   const root = await bookRoot(slug);
   await writeEngineProject(book, root);
-  return engineJson<BuildResult>(["build", root, "--format", format]);
+  const result = await engineJson<BuildResult>(["build", root, "--format", format]);
+  result.build = await keepBuild(root, result);
+  result.buildHistory = await listBuilds(slug);
+  return result;
+}
+
+/** Write an EPUB for readers and Kindle tools. */
+export async function epubBook(slug: string): Promise<{ file: string; name: string }> {
+  const book = await loadBook(slug);
+  if (!book.sections.length) throw new BookError("Add a section before you export.", "empty_book");
+  const root = await bookRoot(slug);
+  await writeEngineProject(book, root);
+  const result = await engineJson<{ epub: string }>(["epub", root]);
+  await fs.access(result.epub).catch(() => {
+    throw new BookError("The EPUB was not written.", "not_found");
+  });
+  return { file: result.epub, name: `${book.design.basename || "book"}.epub` };
 }
 
 export function doctor(): Promise<Doctor> {
   return engineJson<Doctor>(["doctor"]);
 }
 
-export async function outputFile(slug: string, format: "pdf" | "docx"): Promise<{ file: string; name: string }> {
+export async function outputFile(
+  slug: string,
+  format: "pdf" | "docx" | "epub",
+  build?: string,
+): Promise<{ file: string; name: string }> {
   const entry = await findEntry(slug);
   const book = await loadBook(slug);
   const out = path.join(entry.root, "out");
   const name = `${book.design.basename}.${format}`;
-  const file = path.join(out, name);
+  const file = build
+    ? path.join(out, "history", path.basename(build), name)
+    : path.join(out, name);
   if (!file.startsWith(out + path.sep)) throw new BookError("The output path is not valid.", "bad_path");
   await fs.access(file).catch(() => {
     throw new BookError(`There is no ${format.toUpperCase()} yet. Build the book first.`, "not_found");

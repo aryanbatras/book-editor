@@ -99,6 +99,59 @@ export function removeSection(book: Book, id: string): Book {
   return { ...book, sections, updatedAt: new Date().toISOString() };
 }
 
+/** Delete keeps the section in the trash, so a mistake costs one click. */
+export function trashSection(book: Book, id: string): Book {
+  const section = book.sections.find((item) => item.id === id);
+  if (!section) return book;
+  const now = new Date().toISOString();
+  return {
+    ...book,
+    sections: book.sections.filter((item) => item.id !== id),
+    trash: [{ section, deletedAt: now }, ...(book.trash ?? [])].slice(0, 60),
+    updatedAt: now,
+  };
+}
+
+/** Put a trashed section back just after `afterId`, or at the end. */
+export function restoreSection(book: Book, id: string, afterId?: string): Book {
+  const entry = (book.trash ?? []).find((item) => item.section.id === id);
+  if (!entry) return book;
+  const now = new Date().toISOString();
+  const sections = [...book.sections];
+  const index = afterId ? sections.findIndex((item) => item.id === afterId) : -1;
+  sections.splice(index >= 0 ? index + 1 : sections.length, 0, entry.section);
+  return {
+    ...book,
+    sections,
+    trash: (book.trash ?? []).filter((item) => item.section.id !== id),
+    updatedAt: now,
+  };
+}
+
+export function deleteFromTrash(book: Book, id: string): Book {
+  const trash = (book.trash ?? []).filter((item) => item.section.id !== id);
+  if (trash.length === (book.trash ?? []).length) return book;
+  return { ...book, trash, updatedAt: new Date().toISOString() };
+}
+
+/** Move sections to a new place in the flat order. Drag and drop uses this. */
+export function placeSections(book: Book, ids: string[], afterId: string | null): Book {
+  if (!ids.length) return book;
+  const moving = ids.filter((id) => id !== afterId);
+  if (!moving.length) return book;
+  const carried = book.sections.filter((section) => moving.includes(section.id));
+  if (!carried.length) return book;
+  const rest = book.sections.filter((section) => !moving.includes(section.id));
+  const index = afterId === null ? -1 : rest.findIndex((section) => section.id === afterId);
+  const at = afterId === null ? 0 : index < 0 ? rest.length : index + 1;
+  rest.splice(at, 0, ...carried);
+  return { ...book, sections: rest, updatedAt: new Date().toISOString() };
+}
+
+export function placeSection(book: Book, id: string, afterId: string | null): Book {
+  return placeSections(book, [id], afterId);
+}
+
 const SECTION_FIELDS = [
   "kind",
   "label",

@@ -3,7 +3,8 @@ import path from "node:path";
 
 import { patchBook } from "@/lib/edit";
 import { errorResponse } from "@/lib/http";
-import { bookRoot, loadBook, saveBook } from "@/lib/store";
+import type { Book } from "@/lib/model";
+import { bookRoot, loadBook, normaliseBook, saveBook } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,25 @@ export async function PATCH(request: Request, context: Context) {
       await fs.rm(path.join(root, path.basename(book.coverFile)), { force: true });
     }
     return Response.json({ book: saved });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
+/** Replace the whole book. Undo and version restores use this. */
+export async function PUT(request: Request, context: Context) {
+  try {
+    const { slug } = await context.params;
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const raw = body.book ?? body;
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+      return Response.json({ error: { message: "A book object is required." } }, { status: 400 });
+    }
+    const book = normaliseBook(raw as Partial<Book>);
+    if (!book.sections.length) {
+      return Response.json({ error: { message: "A book needs one section." } }, { status: 400 });
+    }
+    return Response.json({ book: await saveBook(slug, book) });
   } catch (error) {
     return errorResponse(error);
   }

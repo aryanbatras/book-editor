@@ -36,7 +36,9 @@ function yamlMap(data: Record<string, unknown>, indent = 0): string[] {
   return lines;
 }
 
-export function bookYaml(book: Book): string {
+export type CoverInfo = { image: string; background: string; ink: string } | null;
+
+export function bookYaml(book: Book, cover: CoverInfo = null): string {
   const design = book.design;
   const data = {
     title: book.title || "Untitled",
@@ -49,6 +51,7 @@ export function bookYaml(book: Book): string {
     margins: design.margins,
     typography: design.typography,
     front_matter: design.front_matter,
+    ...(cover ? { cover } : {}),
     output: { basename: design.basename || slugify(book.title) },
   };
   return yamlMap(data).join("\n") + "\n";
@@ -94,7 +97,10 @@ export function sectionFilename(section: Section, order: number): string {
 }
 
 /** book.yaml plus one markdown file per section, ready for the compiler. */
-export function engineFiles(book: Book): { config: string; files: { name: string; content: string }[] } {
+export function engineFiles(
+  book: Book,
+  cover: CoverInfo = null,
+): { config: string; files: { name: string; content: string }[] } {
   const used = new Set<string>();
   const files = book.sections.map((section, position) => {
     const order = position + 1;
@@ -103,7 +109,7 @@ export function engineFiles(book: Book): { config: string; files: { name: string
     used.add(name);
     return { name, content: sectionMarkdown(section, order) };
   });
-  return { config: bookYaml(book), files };
+  return { config: bookYaml(book, cover), files };
 }
 
 function blockToMarkdown(section: Section): string[] {

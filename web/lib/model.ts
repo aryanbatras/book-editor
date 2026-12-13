@@ -45,6 +45,11 @@ export type SectionKind =
 
 export type SectionGroup = "front" | "body" | "back";
 
+export type TrashedSection = {
+  section: Section;
+  deletedAt: string;
+};
+
 export type Section = {
   id: string;
   kind: SectionKind;
@@ -99,6 +104,7 @@ export type Book = {
   coverFile: string;
   design: Design;
   sections: Section[];
+  trash: TrashedSection[];
   createdAt: string;
   updatedAt: string;
 };
@@ -115,6 +121,7 @@ export type BookSummary = {
   sections: number;
   chapters: number;
   words: number;
+  trash: number;
   updatedAt: string;
   error?: string;
 };

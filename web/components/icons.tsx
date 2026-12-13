@@ -156,6 +156,33 @@ export function IconGrid({ size, className }: IconProps) {
   );
 }
 
+export function IconSearch({ size, className }: IconProps) {
+  return (
+    <svg {...base(size)} className={className}>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4 4" />
+    </svg>
+  );
+}
+
+export function IconUndo({ size, className }: IconProps) {
+  return (
+    <svg {...base(size)} className={className}>
+      <path d="M5 10h8.5a5 5 0 0 1 0 10H9" />
+      <path d="M8.5 6.5L5 10l3.5 3.5" />
+    </svg>
+  );
+}
+
+export function IconRedo({ size, className }: IconProps) {
+  return (
+    <svg {...base(size)} className={className}>
+      <path d="M19 10h-8.5a5 5 0 0 0 0 10H15" />
+      <path d="M15.5 6.5L19 10l-3.5 3.5" />
+    </svg>
+  );
+}
+
 export function IconLayers({ size, className }: IconProps) {
   return (
     <svg {...base(size)} className={className}>

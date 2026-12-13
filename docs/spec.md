@@ -27,10 +27,10 @@ show its structure.
 
 - AI writing, editing, or layout.
 - Accounts, collaboration, or a hosted service.
-- EPUB, MOBI, cover design, or retailer upload.
+- MOBI or retailer upload.
 - A full WYSIWYG word processor.
 - Automatic index generation and the Rose signature rules.
-- Undo history across page loads.
+- Undo history across page loads (versions cover a reload).
 
 ## 4. Product shape
 
@@ -229,5 +229,5 @@ built. No route reads outside the project root except an explicit import path.
 - Live cloud sync of `book.json`, and direct Google Drive upload.
 - Index generation and page mapping from the built PDF.
 - The Rose signature and practice-page rules as a built-in template.
-- EPUB export, cover upload, DOCX import.
-- Undo history inside the studio.
+- DOCX import and retailer upload.
+- An edit log that makes every keystroke undoable across a reload.

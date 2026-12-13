@@ -142,6 +142,7 @@ export async function createBook(input: {
         updatedAt: now,
       },
     ],
+    trash: [],
     createdAt: now,
     updatedAt: now,
   };
@@ -166,6 +167,7 @@ export async function duplicateBook(slug: string): Promise<string> {
       createdAt: now,
       updatedAt: now,
     })),
+    trash: [],
     createdAt: now,
     updatedAt: now,
   };
@@ -193,6 +195,7 @@ export async function listBooks(): Promise<BookSummary[]> {
         sections: book.sections.length,
         chapters: book.sections.filter((section) => section.kind === "chapter").length,
         words: bookWords(book),
+        trash: (book.trash ?? []).length,
         updatedAt: book.updatedAt,
       });
     } catch (error) {
@@ -208,6 +211,7 @@ export async function listBooks(): Promise<BookSummary[]> {
         sections: 0,
         chapters: 0,
         words: 0,
+        trash: 0,
         updatedAt: entry.added,
         error: error instanceof Error ? error.message : "This book cannot be read.",
       });
@@ -291,6 +295,22 @@ export function normaliseBook(raw: Partial<Book>): Book {
       basename: design.basename || base.basename,
     },
     sections: Array.isArray(raw.sections) ? raw.sections.map(normaliseSection) : [],
+    trash: Array.isArray(raw.trash)
+      ? (raw.trash as unknown[])
+          .filter(
+            (entry) =>
+              typeof entry === "object" &&
+              entry !== null &&
+              typeof (entry as { section?: unknown }).section === "object",
+          )
+          .map((entry) => {
+            const item = entry as { section: Partial<Section>; deletedAt?: string };
+            return {
+              section: normaliseSection(item.section),
+              deletedAt: String(item.deletedAt ?? now),
+            };
+          })
+      : [],
     createdAt: raw.createdAt ?? now,
     updatedAt: raw.updatedAt ?? now,
   };
@@ -388,6 +408,7 @@ async function migrate(entry: LibraryEntry): Promise<Book> {
     coverFile: "",
     design,
     sections,
+    trash: [],
     createdAt: now,
     updatedAt: now,
   };
@@ -399,11 +420,81 @@ export async function loadBook(slug: string): Promise<Book> {
   const entry = await findEntry(slug);
   const raw = await readJson<Partial<Book>>(path.join(entry.root, "book.json"));
   if (!raw) return migrate(entry);
-  return normaliseBook(raw);
+  const book = normaliseBook(raw);
+  const cutoff = Date.now() - TRASH_DAYS * 24 * 60 * 60 * 1000;
+  const stale = (book.trash ?? []).some((item) => Date.parse(item.deletedAt) < cutoff);
+  if (!stale) return book;
+  return purgeTrash(slug, book);
+}
+
+const SNAPSHOT_GAP = 10 * 60 * 1000;
+const SNAPSHOT_KEEP = 40;
+const TRASH_DAYS = 7;
+
+export async function versionDir(slug: string): Promise<string> {
+  const entry = await findEntry(slug);
+  const dir = path.join(entry.root, "versions");
+  await fs.mkdir(dir, { recursive: true });
+  return dir;
+}
+
+/** Keep a dated copy of the book at most every ten minutes. */
+async function snapshot(root: string): Promise<void> {
+  const file = path.join(root, "book.json");
+  const current = await fs.readFile(file, "utf8").catch(() => null);
+  if (!current) return;
+  const dir = path.join(root, "versions");
+  await fs.mkdir(dir, { recursive: true });
+  const names = (await fs.readdir(dir)).filter((name) => name.endsWith(".json")).sort();
+  const newest = names[names.length - 1];
+  if (newest) {
+    const info = await fs.stat(path.join(dir, newest)).catch(() => null);
+    if (info && Date.now() - info.mtimeMs < SNAPSHOT_GAP) return;
+  }
+  const name = `${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
+  await fs.writeFile(path.join(dir, name), current, "utf8");
+  for (const old of names.slice(0, Math.max(0, names.length - SNAPSHOT_KEEP + 1))) {
+    await fs.rm(path.join(dir, old), { force: true });
+  }
+}
+
+export async function listVersions(slug: string): Promise<{ name: string; savedAt: string; words: number }[]> {
+  const dir = await versionDir(slug);
+  const names = (await fs.readdir(dir)).filter((name) => name.endsWith(".json")).sort().reverse();
+  const rows: { name: string; savedAt: string; words: number }[] = [];
+  for (const name of names.slice(0, 20)) {
+    const info = await fs.stat(path.join(dir, name)).catch(() => null);
+    const raw = await readJson<Partial<Book>>(path.join(dir, name)).catch(() => null);
+    rows.push({
+      name,
+      savedAt: info ? new Date(info.mtimeMs).toISOString() : "",
+      words: raw ? bookWords(normaliseBook(raw)) : 0,
+    });
+  }
+  return rows;
+}
+
+export async function restoreVersion(slug: string, name: string): Promise<Book> {
+  const dir = await versionDir(slug);
+  if (!/^[a-zA-Z0-9._-]+\.json$/.test(name)) throw new BookError("That version name is not valid.", "bad_version");
+  const raw = await readJson<Partial<Book>>(path.join(dir, name));
+  if (!raw) throw new BookError("That version is gone.", "not_found");
+  return saveBook(slug, normaliseBook(raw));
+}
+
+/** Trash older than a week leaves for good. */
+async function purgeTrash(slug: string, book: Book): Promise<Book> {
+  const old = (book.trash ?? []).filter(
+    (entry) => Date.now() - Date.parse(entry.deletedAt) > TRASH_DAYS * 24 * 60 * 60 * 1000,
+  );
+  if (!old.length) return book;
+  const kept = (book.trash ?? []).filter((entry) => !old.includes(entry));
+  return saveBook(slug, { ...book, trash: kept });
 }
 
 export async function saveBook(slug: string, book: Book): Promise<Book> {
   const entry = await findEntry(slug);
+  await snapshot(entry.root);
   const next = normaliseBook({ ...book, updatedAt: stamp() });
   await writeJson(path.join(entry.root, "book.json"), next);
   return next;

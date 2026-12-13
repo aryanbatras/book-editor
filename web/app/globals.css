@@ -2700,3 +2700,356 @@ select {
   font-size: 0.74rem;
   color: var(--faint);
 }
+
+/* ---------------------------------------------------------------- find, undo, drag */
+
+.rail-search {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: calc(100% - 0.4rem);
+  margin: 0.2rem 0.2rem 1.4rem;
+  padding: 0.45rem 0.55rem;
+  border: 0;
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.79rem;
+  text-align: left;
+}
+
+.rail-search:hover {
+  color: var(--ink);
+}
+
+.rail-search kbd {
+  margin-left: auto;
+  font-family: var(--ui);
+  font-size: 0.66rem;
+  color: var(--faint);
+}
+
+.tree-row[draggable="true"] {
+  cursor: grab;
+}
+
+.tree-row.is-dragging {
+  opacity: 0.4;
+}
+
+.tree-row.is-drop-before {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.tree-row.is-drop-after {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.trash-group .rail-group-head {
+  cursor: default;
+}
+
+.trash-actions {
+  gap: 0.3rem;
+}
+
+.trash-actions .text-action {
+  font-size: 0.72rem;
+}
+
+.conflict-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin: 0 clamp(1rem, 3vw, 2rem);
+  padding: 0.65rem 0.9rem;
+  border-radius: 10px;
+  background: var(--bg-3);
+  font-size: 0.82rem;
+}
+
+.conflict-actions {
+  display: flex;
+  gap: 1rem;
+}
+
+.conflict-actions .text-action {
+  color: var(--ink);
+}
+
+.find-modal {
+  width: min(48rem, calc(100vw - 2rem));
+}
+
+.find-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: 0.7rem;
+}
+
+.find-fields .check {
+  padding-bottom: 0.75rem;
+  font-size: 0.8rem;
+}
+
+.find-results {
+  margin-top: 1.2rem;
+  max-height: min(52vh, 30rem);
+  overflow-y: auto;
+}
+
+.find-count {
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin-bottom: 0.6rem;
+}
+
+.find-hit {
+  display: block;
+  width: 100%;
+  padding: 0.55rem 0.4rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+}
+
+.find-hit:hover {
+  background: var(--hover);
+}
+
+.find-where {
+  display: block;
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.find-text {
+  display: block;
+  font-family: var(--serif);
+  font-size: 1rem;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+.find-status {
+  margin-top: 0.7rem;
+  font-size: 0.82rem;
+  color: var(--ink-2);
+}
+
+/* ---------------------------------------------------------------- reading */
+
+.book-page {
+  max-width: var(--read-width, 39rem);
+}
+
+.read-body {
+  font-size: var(--read-size, 1.22rem);
+}
+
+.read-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1rem;
+  margin-bottom: 1.4rem;
+  font-size: 0.74rem;
+  color: var(--faint);
+}
+
+.read-tools button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+}
+
+.read-tools button:hover,
+.read-tools button[aria-pressed="true"] {
+  color: var(--ink);
+}
+
+.read-tools button:disabled {
+  opacity: 0.35;
+}
+
+.studio.is-focus {
+  --rail: 0px;
+  --insp: 0px;
+}
+
+.studio.is-focus .rail,
+.studio.is-focus .inspector {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.studio.is-focus .stage-bar {
+  display: none;
+}
+
+.focus-exit {
+  position: fixed;
+  right: 1.4rem;
+  bottom: 1.2rem;
+  z-index: 45;
+  height: 36px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.78rem;
+  opacity: 0.5;
+  transition: opacity 140ms var(--ease);
+}
+
+.focus-exit:hover {
+  opacity: 1;
+}
+
+/* ---------------------------------------------------------------- build checks */
+
+.preflight {
+  margin-bottom: 1.5rem;
+}
+
+.preflight ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.preflight-row {
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: baseline;
+  font-size: 0.83rem;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.preflight-mark {
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.preflight-row.is-error .preflight-mark,
+.preflight-row.is-error {
+  color: var(--accent);
+}
+
+.preflight-row.is-warn .preflight-mark {
+  color: var(--accent);
+}
+
+.preflight-row.is-ok .preflight-mark {
+  color: var(--muted);
+}
+
+.real-pages {
+  margin-top: 1.8rem;
+}
+
+.real-page {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 3px;
+  background: var(--paper);
+}
+
+.build-history {
+  margin-top: 1.4rem;
+}
+
+.build-history ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.build-history li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.8rem;
+}
+
+.build-history .panel-mini-head {
+  margin-top: 0;
+}
+
+.history-block .version-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.history-block .version-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+/* ---------------------------------------------------------------- shelf tools */
+
+.shelf-block {
+  min-width: 0;
+}
+
+.shelf-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: clamp(1.6rem, 3vw, 2.4rem);
+}
+
+.shelf-search {
+  width: min(17rem, 100%);
+  min-height: 34px;
+  background: var(--bg-2);
+}
+
+.shelf-search:focus {
+  background: var(--bg);
+}
+
+.shelf-sort {
+  display: flex;
+  gap: 1rem;
+}
+
+.shelf-none {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+@media (max-width: 900px) {
+  .find-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .find-fields .check {
+    padding-bottom: 0;
+  }
+
+  .stage-actions {
+    gap: 0.6rem;
+  }
+}

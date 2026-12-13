@@ -1,4 +1,14 @@
-import { duplicateSection, insertSection, moveSection, removeSection } from "@/lib/edit";
+import {
+  deleteFromTrash,
+  duplicateSection,
+  insertSection,
+  moveSection,
+  placeSection,
+  placeSections,
+  removeSection,
+  restoreSection,
+  trashSection,
+} from "@/lib/edit";
 import { errorResponse } from "@/lib/http";
 import { SECTION_KINDS, type SectionKind } from "@/lib/model";
 import { loadBook, saveBook } from "@/lib/store";
@@ -37,6 +47,21 @@ export async function POST(request: Request, context: Context) {
       sectionId = result.sectionId;
     } else if (action === "remove") {
       next = removeSection(book, String(input.id ?? ""));
+    } else if (action === "trash") {
+      next = trashSection(book, String(input.id ?? ""));
+    } else if (action === "restore") {
+      next = restoreSection(
+        book,
+        String(input.id ?? ""),
+        typeof input.afterId === "string" ? input.afterId : undefined,
+      );
+      sectionId = String(input.id ?? "");
+    } else if (action === "purge") {
+      next = deleteFromTrash(book, String(input.id ?? ""));
+    } else if (action === "place") {
+      const afterId = typeof input.afterId === "string" ? input.afterId : null;
+      const ids = Array.isArray(input.ids) ? input.ids.map(String) : [String(input.id ?? "")];
+      next = ids.length > 1 ? placeSections(book, ids, afterId) : placeSection(book, ids[0], afterId);
     } else {
       return Response.json({ error: { message: "Unknown action." } }, { status: 400 });
     }

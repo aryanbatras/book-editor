@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import os
 import re
 import shutil
@@ -13,11 +14,12 @@ from docx import Document
 from docx.enum.section import WD_SECTION
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT, WD_TAB_LEADER
-from docx.oxml import OxmlElement
-from docx.oxml.ns import qn
+from docx.oxml import OxmlElement, parse_xml
+from docx.oxml.ns import nsdecls, qn
 from docx.shared import Inches, Pt, RGBColor
 
 from .config import Project, dimension_inches
+from .cover import render_cover
 from .model import Block, Section
 
 
@@ -552,7 +554,33 @@ def write_docx(
     for attr in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
         fonts.set(qn(attr), geometry.body_font)
 
-    first_section = document.sections[0]
+    # Front cover: one picture at the exact trim size, with no margins.
+    try:
+        cover_png = render_cover(project, project.root / "out")
+    except ImportError:
+        cover_png = None
+    if cover_png:
+        cover_section = document.sections[0]
+        cover_section.page_width = Inches(geometry.page_w)
+        cover_section.page_height = Inches(geometry.page_h)
+        cover_section.left_margin = Inches(0)
+        cover_section.right_margin = Inches(0)
+        cover_section.top_margin = Inches(0)
+        cover_section.bottom_margin = Inches(0)
+        cover_section.header_distance = Inches(0)
+        cover_section.footer_distance = Inches(0)
+        cover_section.gutter = Inches(0)
+        holder = document.add_paragraph()
+        holder.paragraph_format.space_before = Pt(0)
+        holder.paragraph_format.space_after = Pt(0)
+        holder.paragraph_format.line_spacing = 1.0
+        picture = holder.add_run().add_picture(
+            str(cover_png), width=Inches(geometry.page_w), height=Inches(geometry.page_h)
+        )
+        _float_on_page(picture)
+        first_section = document.add_section(WD_SECTION.NEW_PAGE)
+    else:
+        first_section = document.sections[0]
     _configure_section(first_section, geometry)
     _clear_footer(first_section.footer)
     _clear_footer(first_section.even_page_footer)
@@ -648,6 +676,31 @@ def write_docx(
     document.core_properties.author = book.author
     document.core_properties.language = book.language
     document.save(path)
+
+
+def _float_on_page(picture) -> None:
+    """Pin the cover to the page corner, behind the text, so it bleeds."""
+    inline = picture._inline
+    drawing = inline.getparent()
+    extent = inline.find(qn("wp:extent"))
+    cx = extent.get("cx")
+    cy = extent.get("cy")
+    anchor = parse_xml(
+        f'<wp:anchor {nsdecls("wp", "a", "pic", "r")} distT="0" distB="0" distL="0" '
+        f'distR="0" simplePos="0" relativeHeight="1" behindDoc="1" locked="0" '
+        f'layoutInCell="1" allowOverlap="1">'
+        f'<wp:simplePos x="0" y="0"/>'
+        f'<wp:positionH relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionH>'
+        f'<wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV>'
+        f'<wp:extent cx="{cx}" cy="{cy}"/>'
+        f'<wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/>'
+        f"</wp:anchor>"
+    )
+    for tag in ("wp:docPr", "wp:cNvGraphicFramePr", "a:graphic"):
+        child = inline.find(qn(tag))
+        if child is not None:
+            anchor.append(copy.deepcopy(child))
+    drawing.replace(inline, anchor)
 
 
 def _is_at_page_start(document) -> bool:
@@ -804,12 +857,36 @@ def build(project: Project, *, formats: str = "both") -> dict:
             _, pages = pdf_page_numbers(pdf_path, project.book.sections, project.config)
             fix_trim(pdf_path, geometry)
 
+    preview: list[str] = []
+    if pdf_path and pdf_path.exists():
+        preview = write_previews(pdf_path, out / "preview")
+
     return {
         "docx": str(docx_path),
         "pdf": str(pdf_path) if pdf_path else None,
         "pages": pages,
         "warnings": warnings,
+        "preview": preview,
     }
+
+
+def write_previews(pdf_path: Path, folder: Path, *, limit: int = 60, dpi: int = 100) -> list[str]:
+    """Small PNG of each page, so the app can show the real type."""
+    import pymupdf as fitz
+
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("page-*.png"):
+        old.unlink()
+    names: list[str] = []
+    with fitz.open(pdf_path) as document:
+        for index, page in enumerate(document):
+            if index >= limit:
+                break
+            pixmap = page.get_pixmap(dpi=dpi)
+            name = f"page-{index + 1:03d}.png"
+            pixmap.save(str(folder / name))
+            names.append(name)
+    return names
 
 
 def doctor() -> dict:

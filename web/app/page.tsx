@@ -1,7 +1,7 @@
 import Link from "next/link";
 
-import { BookCard } from "@/components/BookCard";
 import { LibraryActions } from "@/components/LibraryActions";
+import { Shelf } from "@/components/Shelf";
 import { listBooks } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -36,11 +36,7 @@ export default async function LibraryPage() {
           </p>
         </div>
       ) : (
-        <div className="shelf">
-          {books.map((book) => (
-            <BookCard book={book} key={book.slug} />
-          ))}
-        </div>
+        <Shelf books={books} />
       )}
 
       <footer className="site-footer">

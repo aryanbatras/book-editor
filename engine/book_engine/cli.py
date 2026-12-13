@@ -10,6 +10,7 @@ from pathlib import Path
 from . import __version__
 from .annotations import ParseError
 from .config import ConfigError
+from .epub import write_epub
 from .layout import BuildError, build, doctor
 from .project import (
     convert,
@@ -94,6 +95,10 @@ def parser() -> argparse.ArgumentParser:
     build_cmd.add_argument("--format", choices=("docx", "pdf", "both"), default="both")
     _add_common(build_cmd)
 
+    epub_cmd = commands.add_parser("epub", help="write an EPUB for readers")
+    epub_cmd.add_argument("path")
+    _add_common(epub_cmd)
+
     import_cmd = commands.add_parser("import", help="import an @@ annotation source")
     import_cmd.add_argument("source")
     import_cmd.add_argument("path")
@@ -149,6 +154,11 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "build":
             project = load_project(args.path)
             _print(build(project, formats=args.format), json_mode=json_mode)
+        elif args.command == "epub":
+            project = load_project(args.path)
+            target = project.root / "out" / f"{project.config['output']['basename']}.epub"
+            path = write_epub(project, target)
+            _print({"ok": True, "epub": str(path)}, json_mode=json_mode)
         elif args.command == "import":
             project = import_annotations(
                 args.source, args.path, source_format=args.format,

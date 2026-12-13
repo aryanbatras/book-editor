@@ -17,6 +17,16 @@ JSON file. Nothing needs an account, a cloud service, or an AI.
   the author). Add, reorder, duplicate, and delete any part.
 - **Format inside a part.** Prose, poem, quote, heading, list, numbered list,
   stanzas, two columns, and voice blocks, with bold and italic inline.
+- **Find and replace.** Search every part and block, jump to a hit, or replace
+  every match at once.
+- **Undo, versions, and a trash.** Cmd+Z undoes an edit or a structural change.
+  A dated copy of the book is kept every ten minutes. A deleted part waits in
+  the trash for a week.
+- **Covers.** Four printed covers, your own photo, or a plain colour. The cover
+  is printed as the first page of the PDF and DOCX, and it travels in the
+  backup.
+- **Keep two windows safe.** If a part changed in another window, the studio
+  says so before it writes over the newer text.
 - **Design the page.** Trim size, margins, body and display fonts, size,
   leading, poem size, chapter ornament, title page, copyright page, dedication,
   and contents.
@@ -25,9 +35,11 @@ JSON file. Nothing needs an account, a cloud service, or an AI.
 - **Keep code literal.** A code block is never reinterpreted. Spaces, tabs,
   symbols, and HTML stay exactly as written, for technical books.
 - **Export.** The whole book or one part, as Markdown, engine Markdown, `@@`
-  source, plain text, or JSON.
+  source, plain text, JSON, or EPUB for readers and Kindle tools.
 - **Build.** The compiler writes a DOCX interior and converts it to PDF with
-  LibreOffice, with mirrored margins, running heads, and page numbers.
+  LibreOffice, with mirrored margins, running heads, and page numbers. A check
+  list runs before the build, and the sheet shows the real pages afterwards.
+  Earlier builds stay in `out/history`.
 - **Back up.** One JSON file holds every book and every word. Restore it later
   on any machine.
 
@@ -173,8 +185,9 @@ and no request that leaves the machine.
   iCloud, Dropbox, or Google Drive. A synced account is the next step.
 - **Direct Google Drive upload.** Planned.
 - **Index generation from the built PDF**, and the Rose signature rules.
-- **EPUB and MOBI export**, cover upload, and DOCX import.
-- **Undo history.** Saves go to disk; there is no undo stack across reloads.
+- **MOBI export and DOCX import.**
+- **Undo across a reload.** The in-session history and the ten-minute versions
+  cover it today; a full edit log would go further.
 - **Syntax colour in code blocks.** Code is set in one colour, in the studio
   and in the PDF.
 

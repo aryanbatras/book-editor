@@ -14,12 +14,31 @@ export async function PATCH(request: Request, context: Context) {
       return Response.json({ error: { message: "A JSON object is required." } }, { status: 400 });
     }
     const book = await loadBook(slug);
-    const next = patchSection(book, id, body as Record<string, unknown>);
+    const changes = body as Record<string, unknown>;
+    const expect = changes.expectUpdatedAt;
+    if (typeof expect === "string" && expect) {
+      const current = book.sections.find((section) => section.id === id);
+      if (current && current.updatedAt !== expect) {
+        return Response.json(
+          {
+            error: { message: "This part changed in another window.", code: "conflict" },
+            conflict: true,
+            section: current,
+          },
+          { status: 409 },
+        );
+      }
+    }
+    delete changes.expectUpdatedAt;
+    const next = patchSection(book, id, changes);
     if (next === book) {
       return Response.json({ error: { message: "That section does not exist." } }, { status: 404 });
     }
     const saved = await saveBook(slug, next);
-    return Response.json({ book: saved });
+    return Response.json({
+      book: saved,
+      savedAt: saved.sections.find((section) => section.id === id)?.updatedAt ?? "",
+    });
   } catch (error) {
     return errorResponse(error);
   }
