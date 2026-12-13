@@ -1,4 +1,26 @@
-// A book cover is type on a colour field. No image, no gradient gloss.
+// A cover is either a picture or type on a colour field. No gradients, no gloss.
+
+export type CoverPreset = {
+  key: string;
+  label: string;
+  image: string;
+  /** Colour behind the type when the picture does not load. */
+  bg: string;
+  /** Colour of the type laid over the picture. */
+  ink: string;
+};
+
+export const COVER_PRESETS: CoverPreset[] = [
+  { key: "press", label: "Risograph", image: "/covers/press.jpg", bg: "#efe3d2", ink: "#fff6ef" },
+  { key: "night", label: "Night", image: "/covers/night.jpg", bg: "#152238", ink: "#f4f1e9" },
+  { key: "garden", label: "Garden", image: "/covers/garden.jpg", bg: "#2f4436", ink: "#f3f0e6" },
+  { key: "land", label: "Land", image: "/covers/land.jpg", bg: "#d9b48f", ink: "#fff8f1" },
+];
+
+export function coverPreset(key: string | undefined): CoverPreset | null {
+  if (!key) return null;
+  return COVER_PRESETS.find((preset) => preset.key === key) ?? null;
+}
 
 const PALETTES: { bg: string; ink: string }[] = [
   { bg: "#c8332b", ink: "#fff6f2" },
@@ -24,4 +46,10 @@ export function coverPalette(seed: string): { bg: string; ink: string } {
 
 export function randomSeed(): string {
   return Math.random().toString(36).slice(2, 10);
+}
+
+/** The address of an uploaded cover, if the book has one. */
+export function coverUrl(slug: string, file: string, version: string): string | null {
+  if (!file) return null;
+  return `/api/books/${slug}/cover?v=${encodeURIComponent(version)}`;
 }

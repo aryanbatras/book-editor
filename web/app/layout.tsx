@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
-import { ThemeToggle } from "@/components/ThemeToggle";
-import { IconCloud, IconGrid, IconSettings } from "@/components/icons";
+import { AppHeader } from "@/components/AppHeader";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -26,28 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
-        <header className="app-header">
-          <div className="app-header-inner">
-            <Link href="/" className="wordmark">
-              Book Editor
-            </Link>
-            <nav className="app-nav" aria-label="Main">
-              <Link href="/">
-                <IconGrid size={14} />
-                <span>Library</span>
-              </Link>
-              <Link href="/guide">
-                <IconCloud size={14} />
-                <span>AI guide</span>
-              </Link>
-              <Link href="/settings">
-                <IconSettings size={14} />
-                <span>Settings</span>
-              </Link>
-            </nav>
-            <ThemeToggle />
-          </div>
-        </header>
+        <AppHeader />
         <main className="app-main">{children}</main>
       </body>
     </html>

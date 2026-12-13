@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { BookCard } from "@/components/BookCard";
 import { LibraryActions } from "@/components/LibraryActions";
 import { listBooks } from "@/lib/store";
@@ -41,11 +43,14 @@ export default async function LibraryPage() {
         </div>
       )}
 
-      {books.length > 0 && (
-        <p className="page-note">
-          Books live in <code>~/.book-editor/projects</code>. Settings holds the backup.
-        </p>
-      )}
+      <footer className="site-footer">
+        <span className="wordmark">Book Editor</span>
+        <nav aria-label="Footer">
+          <Link href="/guide">AI guide</Link>
+          <Link href="/settings">Settings</Link>
+          <span>Local files. No account.</span>
+        </nav>
+      </footer>
     </div>
   );
 }

@@ -12,6 +12,8 @@ import {
   IconPlus,
   IconX,
 } from "./icons";
+import { CoverFace } from "./CoverFace";
+import { ThemeToggle } from "./ThemeToggle";
 import { SectionPreview } from "./SectionPreview";
 import { RichText } from "./RichText";
 import { BLOCK_KINDS, GROUP_LABELS, GROUP_ORDER, bookWords, sectionInfo, sectionName, sectionWords, SECTION_KINDS } from "@/lib/model";
@@ -157,6 +159,9 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
   const [railOpen, setRailOpen] = useState(true);
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [buildOpen, setBuildOpen] = useState(false);
+  const [previewPage, setPreviewPage] = useState(0);
+  const [bookOpen, setBookOpen] = useState(false);
+  const [subtitleFor, setSubtitleFor] = useState<string | null>(null);
   const [addGroup, setAddGroup] = useState<SectionGroup | null>(null);
   const [saveError, setSaveError] = useState(false);
 
@@ -247,8 +252,10 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
   useEffect(() => {
     return () => {
       if (timer.current) clearTimeout(timer.current);
+      // Leaving the book must not drop the last few seconds of writing.
+      if (dirty.current.size) void flush();
     };
-  }, []);
+  }, [flush]);
 
   useEffect(() => {
     if (window.innerWidth < 900) setRailOpen(false);
@@ -308,6 +315,11 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
     const [block] = blocks.splice(index, 1);
     blocks.splice(target, 0, block);
     updateSection(active.id, { blocks });
+  }
+
+  function openBookDetails(): void {
+    setBookOpen(true);
+    setInspectorOpen(true);
   }
 
   async function structure(body: Record<string, unknown>): Promise<void> {
@@ -370,6 +382,7 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
   }
 
   function openBuild(): void {
+    setPreviewPage(0);
     setBuildOpen(true);
     buildDialog.current?.showModal();
   }
@@ -406,10 +419,7 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
           <button
             type="button"
             className="tree-main"
-            onClick={() => {
-              setActiveId(section.id);
-              setMode("write");
-            }}
+            onClick={() => setActiveId(section.id)}
             aria-current={selected ? "true" : undefined}
           >
             {depth < 2 && <span className="tree-kind">{section.label || sectionInfo(section.kind).label}</span>}
@@ -463,7 +473,18 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
           </button>
         </div>
         <div className="rail-book">
-          <h1>{book.title}</h1>
+          <div className="rail-book-head">
+            <h1>{book.title}</h1>
+            <button
+              type="button"
+              className="ghost-icon"
+              onClick={openBookDetails}
+              aria-label="Edit the book details"
+              title="Edit the book details"
+            >
+              <IconPen size={14} />
+            </button>
+          </div>
           <p>
             {book.author || "No author"} <span>·</span> {words.toLocaleString("en-GB")} words
           </p>
@@ -527,6 +548,7 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
                 Read
               </button>
             </div>
+            <ThemeToggle />
             <button type="button" className="btn btn-solid btn-compact" onClick={openBuild}>
               Build
             </button>
@@ -581,13 +603,23 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
                   onChange={(value) => updateSection(active.id, { title: value })}
                   rows={1}
                 />
-                <input
-                  className="write-subtitle"
-                  value={active.subtitle}
-                  placeholder="Subtitle"
-                  onChange={(event) => updateSection(active.id, { subtitle: event.target.value })}
-                  aria-label="Subtitle"
-                />
+                {active.subtitle || subtitleFor === active.id ? (
+                  <input
+                    className="write-subtitle"
+                    value={active.subtitle}
+                    placeholder=""
+                    autoFocus={subtitleFor === active.id}
+                    onChange={(event) => updateSection(active.id, { subtitle: event.target.value })}
+                    onBlur={() => {
+                      if (!active.subtitle) setSubtitleFor(null);
+                    }}
+                    aria-label="Subtitle"
+                  />
+                ) : (
+                  <button type="button" className="write-add-subtitle" onClick={() => setSubtitleFor(active.id)}>
+                    Add a subtitle
+                  </button>
+                )}
               </div>
 
               {children.length > 0 && (
@@ -613,11 +645,6 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
               )}
 
               <div className="write-body">
-                {active.blocks.length === 0 && (
-                  <button type="button" className="write-empty" onClick={() => addBlock("prose")}>
-                    Nothing here yet. Start writing.
-                  </button>
-                )}
                 {active.blocks.map((block, index) => (
                   <div className={`block block-${block.kind}`} key={block.id}>
                     <div className="block-tools">
@@ -676,7 +703,7 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
                         verse={VERSE_KINDS.includes(block.kind)}
                         placeholder={
                           block.kind === "prose"
-                            ? "Write here. Select text to make it bold or italic."
+                            ? "Write here."
                             : block.kind === "poem"
                               ? "One line per line"
                               : block.kind === "heading"
@@ -708,6 +735,63 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
           </button>
         </div>
         <div className="inspector-scroll">
+          {bookOpen && (
+            <section className="panel-flat book-panel">
+              <div className="panel-flat-head">
+                <h3>Book details</h3>
+                <button type="button" className="text-action" onClick={() => setBookOpen(false)}>
+                  Done
+                </button>
+              </div>
+              <CoverFace
+                source={{
+                  title: book.title,
+                  subtitle: book.subtitle,
+                  author: book.author,
+                  seed: book.coverSeed,
+                  preset: book.coverPreset,
+                  file: book.coverFile,
+                  slug,
+                  version: book.updatedAt,
+                }}
+                className="inspector-cover"
+              />
+              <label className="field">
+                <span>Title</span>
+                <input type="text" value={book.title} onChange={(event) => void patchBookFields({ title: event.target.value })} />
+              </label>
+              <label className="field">
+                <span>Subtitle</span>
+                <input
+                  type="text"
+                  value={book.subtitle}
+                  onChange={(event) => void patchBookFields({ subtitle: event.target.value })}
+                />
+              </label>
+              <label className="field">
+                <span>Author</span>
+                <input type="text" value={book.author} onChange={(event) => void patchBookFields({ author: event.target.value })} />
+              </label>
+              <label className="field">
+                <span>Edition</span>
+                <input type="text" value={book.edition} onChange={(event) => void patchBookFields({ edition: event.target.value })} />
+              </label>
+              <label className="field">
+                <span>Description</span>
+                <AutoText value={book.description} onChange={(value) => void patchBookFields({ description: value })} rows={3} />
+              </label>
+              <Link href="/" className="quiet-link">
+                Cover and picture in the library
+              </Link>
+              {book.sections[0] && (
+                <div className="book-first-page">
+                  <p className="panel-mini-head">First page</p>
+                  <SectionPreview section={book.sections[0]} />
+                </div>
+              )}
+            </section>
+          )}
+
           {active && mode === "write" && (
             <>
               <section className="panel-flat">
@@ -766,30 +850,6 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
               </section>
             </>
           )}
-
-          <section className="panel-flat">
-            <h3>Book</h3>
-            <label className="field">
-              <span>Title</span>
-              <input type="text" value={book.title} onChange={(event) => void patchBookFields({ title: event.target.value })} />
-            </label>
-            <label className="field">
-              <span>Subtitle</span>
-              <input type="text" value={book.subtitle} onChange={(event) => void patchBookFields({ subtitle: event.target.value })} />
-            </label>
-            <label className="field">
-              <span>Author</span>
-              <input type="text" value={book.author} onChange={(event) => void patchBookFields({ author: event.target.value })} />
-            </label>
-            <label className="field">
-              <span>Edition</span>
-              <input type="text" value={book.edition} onChange={(event) => void patchBookFields({ edition: event.target.value })} />
-            </label>
-            <label className="field">
-              <span>Description</span>
-              <AutoText value={book.description} onChange={(value) => void patchBookFields({ description: value })} rows={2} />
-            </label>
-          </section>
 
           <section className="panel-flat">
             <h3>Export the book</h3>
@@ -860,17 +920,61 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
 
               <div className="build-preview">
                 <p className="build-preview-head">
-                  <IconEye size={14} /> Page preview
+                  <IconEye size={14} /> Book preview
                 </p>
-                <div
-                  className="page-sim"
-                  style={{
-                    aspectRatio: `${{ "5in": 5, "5.5in": 5.5, "6in": 6, "148mm": 5.83, "210mm": 8.27 }[trim.width] ?? 5} / ${{ "8in": 8, "8.5in": 8.5, "9in": 9, "210mm": 8.27, "297mm": 11.69 }[trim.height] ?? 8}`,
-                  }}
-                >
-                  {active ? <SectionPreview section={active} /> : <p>No part yet.</p>}
+                {previewPage === 0 ? (
+                  <div className="build-cover-frame">
+                    <CoverFace
+                      source={{
+                        title: book.title,
+                        subtitle: book.subtitle,
+                        author: book.author,
+                        seed: book.coverSeed,
+                        preset: book.coverPreset,
+                        file: book.coverFile,
+                        slug,
+                        version: book.updatedAt,
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div
+                    className="page-sim"
+                    style={{
+                      aspectRatio: `${{ "5in": 5, "5.5in": 5.5, "6in": 6, "148mm": 5.83, "210mm": 8.27 }[trim.width] ?? 5} / ${{ "8in": 8, "8.5in": 8.5, "9in": 9, "210mm": 8.27, "297mm": 11.69 }[trim.height] ?? 8}`,
+                    }}
+                  >
+                    {book.sections[previewPage - 1] ? (
+                      <SectionPreview section={book.sections[previewPage - 1]} />
+                    ) : null}
+                  </div>
+                )}
+                <div className="preview-nav">
+                  <button
+                    type="button"
+                    className="ghost-icon"
+                    aria-label="Previous page"
+                    disabled={previewPage === 0}
+                    onClick={() => setPreviewPage((page) => Math.max(0, page - 1))}
+                  >
+                    <IconChevronDown size={16} className="flip" />
+                  </button>
+                  <p>
+                    {previewPage === 0
+                      ? "Cover"
+                      : `${sectionName(book.sections[previewPage - 1])} · ${previewPage} of ${book.sections.length}`}
+                  </p>
+                  <button
+                    type="button"
+                    className="ghost-icon"
+                    aria-label="Next page"
+                    disabled={previewPage >= book.sections.length}
+                    onClick={() => setPreviewPage((page) => Math.min(book.sections.length, page + 1))}
+                  >
+                    <IconChevronDown size={16} />
+                  </button>
                 </div>
-                <p className="build-preview-note">Approximate page. The build sets the exact type.</p>
+                <p className="build-preview-note">Approximate. The build sets the exact type.</p>
               </div>
             </div>
           </div>

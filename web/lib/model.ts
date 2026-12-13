@@ -95,6 +95,8 @@ export type Book = {
   language: string;
   description: string;
   coverSeed: string;
+  coverPreset: string;
+  coverFile: string;
   design: Design;
   sections: Section[];
   createdAt: string;
@@ -108,6 +110,8 @@ export type BookSummary = {
   author: string;
   description: string;
   coverSeed: string;
+  coverPreset: string;
+  coverFile: string;
   sections: number;
   chapters: number;
   words: number;

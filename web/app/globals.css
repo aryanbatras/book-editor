@@ -47,6 +47,50 @@
   box-sizing: border-box;
 }
 
+/* Scrollbars follow the theme, so no white flash while scrolling. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 42%, transparent) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted) 38%, transparent);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--muted) 70%, transparent);
+  background-clip: content-box;
+}
+
+html[data-studio="true"] {
+  --header: 0px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 html {
   background: var(--bg);
   color: var(--ink);
@@ -601,9 +645,10 @@ select {
 }
 
 .library-head h1 {
-  font-size: clamp(3rem, 8vw, 5.5rem);
+  font-size: clamp(3.4rem, 9vw, 7rem);
   font-weight: 600;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.06em;
+  line-height: 0.92;
 }
 
 .library-head .lede {
@@ -612,8 +657,16 @@ select {
 
 .library-actions {
   display: flex;
+  align-items: center;
   gap: 0.5rem;
   padding-bottom: 0.4rem;
+  max-width: 100%;
+}
+
+.library-actions .btn {
+  height: 48px;
+  padding: 0 1.5rem;
+  font-size: 0.95rem;
 }
 
 .shelf {
@@ -631,12 +684,9 @@ select {
 }
 
 .shelf-cover {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  aspect-ratio: 3 / 4;
+  display: block;
   border-radius: 8px;
-  padding: 1.4rem;
+  overflow: hidden;
   transition: opacity 160ms var(--ease);
 }
 
@@ -753,7 +803,13 @@ select {
   background: var(--bg-2);
 }
 
-.rail-closed .rail,
+/* Keep every column in the grid. Hiding a drawer with display:none would
+   pull the next column into its place and crush the page. */
+.rail-closed .rail {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .inspector-closed .inspector {
   display: none;
 }
@@ -2287,4 +2343,360 @@ select {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ---------------------------------------------------------------- covers */
+
+.cover-face {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  border-radius: 8px;
+  overflow: hidden;
+  padding: 1.4rem;
+  display: flex;
+  transition: opacity 160ms var(--ease);
+}
+
+.cover-face-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cover-face-image::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 9, 7, 0.34), rgba(10, 9, 7, 0.06) 46%, rgba(10, 9, 7, 0.42));
+}
+
+.cover-face-type {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.cover-face-title {
+  font-family: var(--serif);
+  font-size: 1.28rem;
+  line-height: 1.16;
+  letter-spacing: -0.015em;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cover-face-subtitle {
+  margin-top: 0.5rem;
+  font-size: 0.78rem;
+  font-style: italic;
+  opacity: 0.8;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cover-face-author {
+  margin-top: auto;
+  padding-top: 1rem;
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.shelf-cover .cover-face {
+  border-radius: 8px;
+}
+
+/* ---------------------------------------------------------------- cover editor */
+
+.cover-editor {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: 1.4rem;
+  margin-bottom: 1.6rem;
+  align-items: start;
+}
+
+.cover-editor-preview .cover-face {
+  aspect-ratio: 2 / 3;
+  padding: 1rem;
+  border-radius: 6px;
+}
+
+.cover-editor-preview .cover-face-title {
+  font-size: 0.95rem;
+}
+
+.cover-editor-preview .cover-face-subtitle {
+  font-size: 0.66rem;
+}
+
+.cover-editor-photo {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 6px;
+  display: block;
+}
+
+.cover-editor-head {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.cover-editor-note {
+  margin: 0.35rem 0 0.8rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.cover-swatches {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.cover-swatch {
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  aspect-ratio: 2 / 3;
+  background: var(--field);
+}
+
+.cover-swatch img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cover-swatch[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cover-swatch-plain {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(140deg, #c8332b 0 50%, #33415c 50% 100%);
+  color: #fff8f2;
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cover-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  margin-top: 0.9rem;
+}
+
+.cover-editor-actions .text-action {
+  color: var(--ink-2);
+}
+
+/* ---------------------------------------------------------------- studio details */
+
+.rail-book-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.rail-book-head .ghost-icon {
+  margin-top: -0.15rem;
+  flex: none;
+}
+
+.panel-flat-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.panel-flat-head h3 {
+  margin-bottom: 0;
+}
+
+.panel-flat-head .text-action {
+  color: var(--ink-2);
+}
+
+.inspector-cover {
+  width: 8.5rem;
+  margin-bottom: 1.1rem;
+  font-size: 0.7rem;
+}
+
+.inspector-cover .cover-face-title {
+  font-size: 0.9rem;
+}
+
+.inspector-cover .cover-face-subtitle {
+  font-size: 0.62rem;
+}
+
+.panel-mini-head {
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin: 1.4rem 0 0.5rem;
+}
+
+.book-first-page .page-sim {
+  width: 100%;
+  aspect-ratio: 5 / 8;
+  border-radius: 3px;
+}
+
+.book-panel {
+  padding-bottom: 1.6rem;
+}
+
+.write-add-subtitle {
+  align-self: flex-start;
+  margin-top: 0.7rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 0.95rem;
+  color: var(--faint);
+}
+
+.write-add-subtitle:hover {
+  color: var(--muted);
+}
+
+/* ---------------------------------------------------------------- build preview */
+
+.build-cover-frame {
+  width: fit-content;
+  margin: 0 auto;
+}
+
+.build-cover-frame .cover-face {
+  height: min(56vh, 28rem);
+  width: auto;
+  aspect-ratio: 2 / 3;
+  font-size: 0.62rem;
+}
+
+.preview-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+}
+
+.preview-nav p {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: 0.74rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- footer */
+
+.site-footer {
+  margin-top: clamp(4rem, 10vw, 7rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.site-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.4rem;
+}
+
+.site-footer a:hover {
+  color: var(--ink);
+}
+
+.site-footer .wordmark {
+  color: var(--ink);
+}
+
+@media (max-width: 620px) {
+  .cover-editor {
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .cover-swatches {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .cover-editor-note {
+    display: none;
+  }
+
+  .library-actions .btn {
+    height: 44px;
+    padding: 0 1.2rem;
+    font-size: 0.9rem;
+  }
+
+  .site-footer {
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+}
+
+.field-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--muted);
+  margin-bottom: 0.3rem;
+}
+
+.upload-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.upload-row .text-action {
+  color: var(--ink-2);
+}
+
+.note-quiet {
+  font-size: 0.74rem;
+  color: var(--faint);
 }

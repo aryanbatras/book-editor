@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { IconPlus, IconDownload, IconX } from "./icons";
 
@@ -10,7 +10,9 @@ type Mode = "new" | "import" | null;
 export function LibraryActions() {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<Mode>(null);
+  const [fileName, setFileName] = useState("");
   const [title, setTitle] = useState("");
   const [author, setAuthor] = useState("");
   const [source, setSource] = useState("");
@@ -22,6 +24,17 @@ export function LibraryActions() {
     setMode(next);
     setError(null);
     dialog.current?.showModal();
+  }
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("import")) open("import");
+  }, []);
+
+  async function upload(file: File | undefined): Promise<void> {
+    if (!file) return;
+    setFileName(file.name);
+    setPasted(await file.text());
+    setTitle((current) => current || file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "));
   }
 
   function close() {
@@ -87,6 +100,22 @@ export function LibraryActions() {
                     autoComplete="off"
                   />
                 </label>
+                <div className="field">
+                  <span className="field-label">Or upload a file</span>
+                  <div className="upload-row">
+                    <button type="button" className="text-action" onClick={() => picker.current?.click()}>
+                      {fileName ? `Replace ${fileName}` : "Choose a file"}
+                    </button>
+                    <span className="note-quiet">{fileName ? "Loaded into the box below." : "Text, Markdown or @@"}</span>
+                  </div>
+                  <input
+                    ref={picker}
+                    type="file"
+                    className="visually-hidden"
+                    accept=".txt,.md,.markdown,.text,.source,text/plain,text/markdown"
+                    onChange={(event) => void upload(event.target.files?.[0])}
+                  />
+                </div>
                 <label className="field">
                   <span>Or paste the text</span>
                   <textarea

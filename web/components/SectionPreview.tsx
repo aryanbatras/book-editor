@@ -1,7 +1,6 @@
 "use client";
 
 import type { Block, Section } from "@/lib/model";
-import { sectionInfo } from "@/lib/model";
 
 function inline(text: string): string {
   return text
@@ -69,7 +68,6 @@ function RenderBlock({ block }: { block: Block }) {
 }
 
 export function SectionPreview({ section }: { section: Section }) {
-  const info = sectionInfo(section.kind);
   const showOpening = section.kind !== "subhead" && section.kind !== "versepart" && section.kind !== "note";
   const blocks = section.blocks.filter((block) => block.text.trim());
 
@@ -93,7 +91,6 @@ export function SectionPreview({ section }: { section: Section }) {
         <h2 className="read-inline-head">{section.title || section.label}</h2>
       )}
       <div className="read-body">
-        {blocks.length === 0 && <p className="read-placeholder">This {info.label.toLowerCase()} has no text yet.</p>}
         {blocks.map((block) => (
           <RenderBlock block={block} key={block.id} />
         ))}
