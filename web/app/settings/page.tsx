@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { BackupPanel } from "@/components/BackupPanel";
@@ -6,6 +7,11 @@ import { engineDir, pythonPath } from "@/lib/engine";
 import { projectRoot } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Settings",
+  description: "Where the books live, what the compiler finds, and how to back up.",
+};
 
 export default async function SettingsPage() {
   let health: Doctor | null = null;

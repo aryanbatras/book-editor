@@ -8,6 +8,7 @@ function inline(text: string): string {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
+    .replace(/&lt;(\/?)(strong|em|u|s)&gt;/g, "<$1$2>")
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>");
 }
@@ -70,7 +71,7 @@ function RenderBlock({ block }: { block: Block }) {
 export function SectionPreview({ section }: { section: Section }) {
   const info = sectionInfo(section.kind);
   const showOpening = section.kind !== "subhead" && section.kind !== "versepart" && section.kind !== "note";
-  const blocks = section.blocks.filter((block) => block.text.trim() || block.kind === "prose");
+  const blocks = section.blocks.filter((block) => block.text.trim());
 
   return (
     <article className={`read read-${section.kind}`}>

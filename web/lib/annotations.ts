@@ -75,6 +75,14 @@ function canonical(kind: BlockKind, text: string): string {
   return text;
 }
 
+/**
+ * Old sources used `//` to break a title over two lines. Keep the break as a
+ * real line break, not as two slashes the reader would see.
+ */
+function literal(text: string): string {
+  return text.replace(/\s*\/\/\s*/g, "\n").trim();
+}
+
 function emptySection(kind: SectionKind, fields: Partial<Section> = {}): Section {
   const now = new Date().toISOString();
   return {
@@ -91,6 +99,8 @@ function emptySection(kind: SectionKind, fields: Partial<Section> = {}): Section
     createdAt: now,
     updatedAt: now,
     ...fields,
+    ...(fields.title ? { title: literal(fields.title) } : {}),
+    ...(fields.subtitle ? { subtitle: literal(fields.subtitle) } : {}),
   };
 }
 

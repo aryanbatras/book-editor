@@ -199,19 +199,27 @@ const BLOCK_MARKER: Record<string, string> = {
   code: "@@CODE",
 };
 
+/** One line only: a title line break becomes a space in the @@ header. */
+function oneLine(text: string): string {
+  return text.replace(/\s*\n\s*/g, " ");
+}
+
 function annotationHead(section: Section): string {
   const engine = sectionInfo(section.kind).engine;
+  const title = oneLine(section.title);
+  const label = oneLine(section.label);
+  const subtitle = oneLine(section.subtitle);
   if (engine === "part" || section.kind === "part") {
-    return `@@PART|${section.label}|${section.title}`;
+    return `@@PART|${label}|${title}`;
   }
-  if (engine === "piece") return `@@PIECE|${section.title}`;
-  if (engine === "practice") return `@@PRACTICE|${section.title}`;
-  if (engine === "section") return `@@SECTION|${section.title}`;
-  if (engine === "subhead") return `@@SUBHEAD|${section.title}`;
-  if (engine === "versepart") return `@@VERSEPART|${section.title}`;
-  if (engine === "note") return `@@NOTE|${section.title}`;
+  if (engine === "piece") return `@@PIECE|${title}`;
+  if (engine === "practice") return `@@PRACTICE|${title}`;
+  if (engine === "section") return `@@SECTION|${title}`;
+  if (engine === "subhead") return `@@SUBHEAD|${title}`;
+  if (engine === "versepart") return `@@VERSEPART|${title}`;
+  if (engine === "note") return `@@NOTE|${title}`;
   const marker = section.kind === "prologue" ? "@@PROLOGUE" : "@@CHAPTER";
-  return `${marker}|${section.label}|${section.title}|${section.subtitle}`;
+  return `${marker}|${label}|${title}|${subtitle}`;
 }
 
 /** The single-file @@ source that the compiler and the importer both read. */

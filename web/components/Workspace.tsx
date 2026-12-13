@@ -13,6 +13,7 @@ import {
   IconX,
 } from "./icons";
 import { SectionPreview } from "./SectionPreview";
+import { RichText } from "./RichText";
 import { BLOCK_KINDS, GROUP_LABELS, GROUP_ORDER, bookWords, sectionInfo, sectionName, sectionWords, SECTION_KINDS } from "@/lib/model";
 import type { Block, BlockKind, Book, Section, SectionGroup, SectionKind } from "@/lib/model";
 import { newBlock } from "@/lib/ids";
@@ -68,6 +69,49 @@ function treeOf(sections: Section[]): TreeNode[] {
   }
   return nodes;
 }
+
+function outline(sections: Section[]): { section: Section; depth: number }[] {
+  const rows: { section: Section; depth: number }[] = [];
+  let part = false;
+  let holder: "chapter" | "major" | null = null;
+
+  for (const section of sections) {
+    if (section.kind === "part") {
+      rows.push({ section, depth: 0 });
+      part = true;
+      holder = null;
+      continue;
+    }
+    if (section.kind === "chapter") {
+      rows.push({ section, depth: part ? 1 : 0 });
+      holder = "chapter";
+      continue;
+    }
+    if (MAJOR.includes(section.kind)) {
+      rows.push({ section, depth: 0 });
+      part = false;
+      holder = "major";
+      continue;
+    }
+    rows.push({ section, depth: holder === "chapter" ? 2 : part ? 1 : 0 });
+  }
+  return rows;
+}
+
+/** The sections that sit under one section in the outline. */
+function inside(rows: { section: Section; depth: number }[], section: Section, deep: boolean): Section[] {
+  const start = rows.findIndex((row) => row.section.id === section.id);
+  if (start < 0) return [];
+  const base = rows[start].depth;
+  const found: Section[] = [];
+  for (let index = start + 1; index < rows.length; index += 1) {
+    if (rows[index].depth <= base) break;
+    if (deep || rows[index].depth === base + 1) found.push(rows[index].section);
+  }
+  return found;
+}
+
+const VERSE_KINDS: BlockKind[] = ["poem", "stanzas", "voice"];
 
 function AutoText({
   value,
@@ -132,6 +176,9 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
   }, [book]);
 
   const active = book.sections.find((section) => section.id === activeId) ?? book.sections[0];
+  const rows = useMemo(() => outline(book.sections), [book.sections]);
+  const children = useMemo(() => (active ? inside(rows, active, false) : []), [rows, active]);
+  const descendants = useMemo(() => (active ? inside(rows, active, true) : []), [rows, active]);
 
   const groups = useMemo(
     () =>
@@ -205,6 +252,7 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
 
   useEffect(() => {
     if (window.innerWidth < 900) setRailOpen(false);
+    if (window.innerWidth < 1180) setInspectorOpen(false);
   }, []);
 
   useEffect(() => {
@@ -502,6 +550,11 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
           ) : mode === "read" ? (
             <article className="book-page">
               <SectionPreview section={active} />
+              {descendants.map((child) => (
+                <div className="read-child" key={child.id}>
+                  <SectionPreview section={child} />
+                </div>
+              ))}
             </article>
           ) : (
             <div className="write">
@@ -521,12 +574,12 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
                   </select>
                   <span className="write-count">{sectionWords(active).toLocaleString("en-GB")} words</span>
                 </div>
-                <input
+                <AutoText
                   className="write-title"
                   value={active.title}
                   placeholder="Untitled"
-                  onChange={(event) => updateSection(active.id, { title: event.target.value })}
-                  aria-label="Title"
+                  onChange={(value) => updateSection(active.id, { title: value })}
+                  rows={1}
                 />
                 <input
                   className="write-subtitle"
@@ -536,6 +589,28 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
                   aria-label="Subtitle"
                 />
               </div>
+
+              {children.length > 0 && (
+                <section className="part-nav" aria-label="Inside this part">
+                  <p className="part-nav-head">
+                    <span>{sectionInfo(active.kind).label}</span>· {children.length}{" "}
+                    {children.length === 1 ? "section" : "sections"}
+                  </p>
+                  <ul>
+                    {children.map((child) => (
+                      <li key={child.id}>
+                        <button type="button" className="part-nav-row" onClick={() => setActiveId(child.id)}>
+                          <span className="part-nav-kind">{child.label || sectionInfo(child.kind).label}</span>
+                          <span className="part-nav-title">{child.title || "Untitled"}</span>
+                          <span className="part-nav-words">
+                            {sectionWords(child).toLocaleString("en-GB")}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
 
               <div className="write-body">
                 {active.blocks.length === 0 && (
@@ -583,23 +658,33 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
                         <IconX size={13} />
                       </button>
                     </div>
-                    <AutoText
-                      className={`block-text block-text-${block.kind}`}
-                      value={block.text}
-                      onChange={(text) => updateBlock(active.id, block.id, { text })}
-                      placeholder={
-                        block.kind === "prose"
-                          ? "Write here. Leave a blank line for a new paragraph."
-                          : block.kind === "poem"
-                            ? "One line per line"
-                            : block.kind === "heading"
-                              ? "Heading"
-                              : block.kind === "code"
-                                ? "Paste code here. It stays exactly as written."
+                    {block.kind === "code" ? (
+                      <AutoText
+                        className={`block-text block-text-${block.kind}`}
+                        value={block.text}
+                        onChange={(text) => updateBlock(active.id, block.id, { text })}
+                        placeholder="Paste code here. It stays exactly as written."
+                        rows={3}
+                      />
+                    ) : (
+                      <RichText
+                        key={block.id}
+                        dataBlock={block.id}
+                        className={`block-text block-text-${block.kind}`}
+                        value={block.text}
+                        onChange={(text) => updateBlock(active.id, block.id, { text })}
+                        verse={VERSE_KINDS.includes(block.kind)}
+                        placeholder={
+                          block.kind === "prose"
+                            ? "Write here. Select text to make it bold or italic."
+                            : block.kind === "poem"
+                              ? "One line per line"
+                              : block.kind === "heading"
+                                ? "Heading"
                                 : "Write here."
-                      }
-                      rows={block.kind === "prose" ? 3 : 2}
-                    />
+                        }
+                      />
+                    )}
                   </div>
                 ))}
                 <div className="block-add">

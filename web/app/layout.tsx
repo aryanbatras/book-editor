@@ -29,8 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <header className="app-header">
           <div className="app-header-inner">
             <Link href="/" className="wordmark">
-              <span className="wordmark-mark" aria-hidden />
-              <span>Book Editor</span>
+              Book Editor
             </Link>
             <nav className="app-nav" aria-label="Main">
               <Link href="/">
