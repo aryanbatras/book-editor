@@ -4,6 +4,8 @@ A local-first editor for books. Write chapters and front matter, change the prin
 design, and build a typeset DOCX and PDF on your own machine. A book is one
 JSON file. Nothing needs an account, a cloud service, or an AI.
 
+<https://bookeditor.aryanbatras.com>
+
 ![The library](docs/screenshots/library.png)
 
 ## Why
