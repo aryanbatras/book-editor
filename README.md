@@ -6,6 +6,10 @@ JSON file. Nothing needs an account, a cloud service, or an AI.
 
 ![The library](docs/screenshots/library.png)
 
+## Why
+
+A book is usually trapped in a word processor. Here it is one JSON file you own, with the print pipeline beside the text. Write the chapters, design the page, build the DOCX and PDF, and keep every word on your machine.
+
 ## What it does
 
 - **Write.** A quiet studio with a soft paper page, a live "Read" view, and
@@ -192,3 +196,7 @@ and no request that leaves the machine.
   and in the PDF.
 
 Read [docs/spec.md](docs/spec.md) for the full design.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
