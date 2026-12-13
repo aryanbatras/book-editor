@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "title": "The Book of Examples",
+  "subtitle": "A short demonstration",
+  "author": "A. Writer",
+  "edition": "First edition, 2026",
+  "language": "en",
+  "description": "",
+  "design": {
+    "trim": {
+      "width": "5in",
+      "height": "8in"
+    },
+    "margins": {
+      "top": "0.76in",
+      "bottom": "0.76in",
+      "inside": "0.76in",
+      "outside": "0.6in",
+      "gutter": "0.14in"
+    },
+    "typography": {
+      "body_font": "Charter",
+      "display_font": "Baskerville",
+      "body_size": 9,
+      "body_leading": 0.975,
+      "poem_size": 9.2,
+      "chapter_opening": "plain",
+      "first_line_indent": "0.18in"
+    },
+    "front_matter": {
+      "title_page": true,
+      "copyright": true,
+      "copyright_text": "",
+      "dedication": "For the reader.",
+      "contents": true
+    },
+    "basename": "the-book-of-examples"
+  },
+  "sections": [
+    {
+      "id": "s_2cpv0thf",
+      "kind": "part",
+      "label": "Part One",
+      "title": "Beginnings",
+      "subtitle": "",
+      "epigraph": "",
+      "epigraphSource": "",
+      "topics": [],
+      "tags": [],
+      "blocks": [],
+      "createdAt": "2026-12-13T05:54:23.282Z",
+      "updatedAt": "2026-12-13T05:54:23.282Z"
+    },
+    {
+      "id": "s_lmc4h8y2",
+      "kind": "chapter",
+      "label": "Chapter One",
+      "title": "The world and the self",
+      "subtitle": "An opening",
+      "epigraph": "The world is what we notice.",
+      "epigraphSource": "A notebook",
+      "topics": [
+        "I. Seeing",
+        "II. Naming"
+      ],
+      "tags": [
+        "Self",
+        "World"
+      ],
+      "blocks": [
+        {
+          "id": "b_z3vup8nk",
+          "kind": "prose",
+          "text": "This is a sample chapter. It shows how prose, poems, and notes sit on the page."
+        },
+        {
+          "id": "b_gzyc3mzc",
+          "kind": "prose",
+          "text": "A first paragraph begins the chapter.\n\nA second paragraph keeps the same measure, with a first-line indent to mark the new thought."
+        },
+        {
+          "id": "b_iasbscbo",
+          "kind": "poem",
+          "text": "A line of verse\nanother line\n\nand a second stanza\nto show the gap."
+        },
+        {
+          "id": "b_s0ljhjdp",
+          "kind": "quote",
+          "text": "A quotation, set apart from the body text."
+        }
+      ],
+      "createdAt": "2026-12-13T05:54:23.282Z",
+      "updatedAt": "2026-12-13T05:54:23.282Z"
+    },
+    {
+      "id": "s_a4qamx49",
+      "kind": "piece",
+      "label": "",
+      "title": "A short piece",
+      "subtitle": "",
+      "epigraph": "",
+      "epigraphSource": "",
+      "topics": [],
+      "tags": [],
+      "blocks": [
+        {
+          "id": "b_q08t4xbo",
+          "kind": "prose",
+          "text": "Pieces sit inside a chapter. The heading is smaller than a chapter title."
+        }
+      ],
+      "createdAt": "2026-12-13T05:54:23.282Z",
+      "updatedAt": "2026-12-13T05:54:23.282Z"
+    },
+    {
+      "id": "s_384jkkzq",
+      "kind": "chapter",
+      "label": "Chapter Two",
+      "title": "Lists and columns",
+      "subtitle": "",
+      "epigraph": "",
+      "epigraphSource": "",
+      "topics": [],
+      "tags": [],
+      "blocks": [
+        {
+          "id": "b_g90zq749",
+          "kind": "prose",
+          "text": "Blocks can hold more than paragraphs."
+        },
+        {
+          "id": "b_5rm324vb",
+          "kind": "list",
+          "text": "The first item\nThe second item"
+        },
+        {
+          "id": "b_k31zg6f4",
+          "kind": "numbered",
+          "text": "The first step\nThe second step"
+        },
+        {
+          "id": "b_4ggdldib",
+          "kind": "twocol",
+          "text": "Left column line one\nline two\n\nRight column line one\nline two"
+        },
+        {
+          "id": "b_4t16ui7o",
+          "kind": "voice",
+          "text": "A voice can carry a line on its own."
+        },
+        {
+          "id": "b_ns3dvgu6",
+          "kind": "heading",
+          "text": "A subhead inside the text"
+        },
+        {
+          "id": "b_f37zgdpy",
+          "kind": "prose",
+          "text": "And the body returns."
+        }
+      ],
+      "createdAt": "2026-12-13T05:54:23.282Z",
+      "updatedAt": "2026-12-13T05:54:23.282Z"
+    }
+  ],
+  "createdAt": "2026-12-13T05:54:23.282Z",
+  "updatedAt": "2026-12-13T05:54:23.282Z"
+}

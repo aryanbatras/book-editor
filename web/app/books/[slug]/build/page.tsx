@@ -1,14 +1,29 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 
 import { BuildPanel } from "@/components/BuildPanel";
 import { DesignForm } from "@/components/DesignForm";
-import { doctor, loadBook, type Doctor } from "@/lib/books";
+import { IconArrowLeft, IconDownload } from "@/components/icons";
+import { doctor, type Doctor } from "@/lib/compile";
+import { bookWords, sectionWords } from "@/lib/model";
+import { findEntry, loadBook } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  try {
+    const book = await loadBook(slug);
+    return { title: `Build · ${book.title}` };
+  } catch {
+    return { title: "Build" };
+  }
+}
 
 async function exists(file: string): Promise<boolean> {
   try {
@@ -21,75 +36,129 @@ async function exists(file: string): Promise<boolean> {
 
 export default async function BuildPage({ params }: Props) {
   const { slug } = await params;
-  const { entry, data } = await loadBook(slug);
-  const basename = data.book.config.output.basename;
-  const out = path.join(entry.root, "out");
+  let book;
+  let root: string;
+  try {
+    book = await loadBook(slug);
+    root = (await findEntry(slug)).root;
+  } catch {
+    notFound();
+  }
 
+  const base = book.design.basename || "book";
+  const out = path.join(root, "out");
   const [pdf, docx, health] = await Promise.all([
-    exists(path.join(out, `${basename}.pdf`)),
-    exists(path.join(out, `${basename}.docx`)),
-    doctor().then((value): { ok: true; value: Doctor } => ({ ok: true, value })).catch((error: unknown) => ({
-      ok: false as const,
-      message: error instanceof Error ? error.message : "The engine did not answer.",
-    })),
+    exists(path.join(out, `${base}.pdf`)),
+    exists(path.join(out, `${base}.docx`)),
+    doctor().then(
+      (value): { ok: true; value: Doctor } => ({ ok: true, value }),
+      (error: unknown): { ok: false; message: string } => ({
+        ok: false,
+        message: error instanceof Error ? error.message : "The compiler did not answer.",
+      }),
+    ),
   ]);
 
-  const config = data.book.config;
+  const words = bookWords(book);
 
   return (
-    <div className="shell">
-      <header className="page-head">
+    <div className="page">
+      <header className="build-head">
         <div>
-          <p className="eyebrow">Build</p>
-          <h1>{data.book.title}</h1>
-          <p className="lede">The compiler lays out the interior. It never changes the text.</p>
-        </div>
-        <div className="actions">
-          <Link className="button secondary small" href={`/books/${slug}`}>
-            Back to the book
+          <Link href={`/books/${slug}`} className="rail-back">
+            <IconArrowLeft size={15} /> Back to the book
           </Link>
+          <p className="eyebrow">Design &amp; build</p>
+          <h1>{book.title}</h1>
+          <p className="lede">
+            {book.sections.length} parts · {words.toLocaleString("en-GB")} words · {book.design.trim.width} ×{" "}
+            {book.design.trim.height}
+          </p>
+        </div>
+        <div className="build-head-actions">
+          <a className="btn btn-quiet" href={`/api/books/${slug}/export?kind=book&format=md`}>
+            <IconDownload size={15} /> Markdown
+          </a>
+          <a className="btn btn-quiet" href={`/api/books/${slug}/export?kind=book&format=txt`}>
+            <IconDownload size={15} /> Text
+          </a>
+          <a className="btn btn-quiet" href={`/api/books/${slug}/export?kind=book&format=json`}>
+            <IconDownload size={15} /> JSON
+          </a>
         </div>
       </header>
 
       <div className="build-grid">
-        <section>
-          <h2 className="eyebrow" style={{ marginBottom: "0.75rem" }}>Build the interior</h2>
+        <div className="build-column">
           <BuildPanel slug={slug} existing={{ docx, pdf }} />
-          <div style={{ marginTop: "1.75rem" }}>
-            <DesignForm slug={slug} config={config} />
-          </div>
-        </section>
+          <DesignForm slug={slug} design={book.design} />
 
-        <aside className="panel">
-          <h2>This machine</h2>
-          {health.ok ? (
-            <>
-              <ul className="doctor-list">
-                <li>
-                  <span>LibreOffice</span>
-                  <span className="value">{health.value.libreoffice ?? "Not found"}</span>
+          <section className="panel">
+            <div className="panel-head">
+              <div>
+                <h2>Manuscript</h2>
+                <p className="hint">The parts in order, with their word count. Edit them in the studio.</p>
+              </div>
+            </div>
+            <ul className="manuscript-list">
+              {book.sections.map((section) => (
+                <li key={section.id}>
+                  <span className="manuscript-kind">{section.label || section.kind}</span>
+                  <span className="manuscript-title">{section.title || "Untitled"}</span>
+                  <span className="manuscript-words">{sectionWords(section).toLocaleString("en-GB")}</span>
                 </li>
-                <li>
-                  <span>Python</span>
-                  <span className="value">{health.value.python}</span>
-                </li>
-                {Object.entries(health.value.fonts).map(([name, status]) => (
-                  <li key={name}>
-                    <span>{name}</span>
-                    <span className="value">{status === "unknown" ? "not checked" : status}</span>
+              ))}
+            </ul>
+          </section>
+        </div>
+
+        <aside className="build-aside">
+          <section className="panel">
+            <h2>This machine</h2>
+            {health.ok ? (
+              <>
+                <ul className="spec-list">
+                  <li>
+                    <span>LibreOffice</span>
+                    <span className="value mono">{health.value.libreoffice ?? "Not found"}</span>
                   </li>
-                ))}
-              </ul>
-              {!health.value.libreoffice && (
-                <p className="warn">
-                  PDF builds need LibreOffice. Install it and restart the app; DOCX builds still work.
-                </p>
-              )}
-            </>
-          ) : (
-            <p className="warn">{health.message}</p>
-          )}
-          <p className="note">Fonts must be installed on this machine. The build never downloads one.</p>
+                  <li>
+                    <span>Python</span>
+                    <span className="value mono">{health.value.python}</span>
+                  </li>
+                  <li>
+                    <span>python-docx</span>
+                    <span className="value mono">{health.value.docx}</span>
+                  </li>
+                  <li>
+                    <span>PyMuPDF</span>
+                    <span className="value mono">{health.value.pymupdf}</span>
+                  </li>
+                  {Object.entries(health.value.fonts).map(([name, status]) => (
+                    <li key={name}>
+                      <span>{name}</span>
+                      <span className="value mono">{status}</span>
+                    </li>
+                  ))}
+                </ul>
+                {!health.value.libreoffice && (
+                  <p className="warn">PDF needs LibreOffice. DOCX still builds. Install it, then restart the app.</p>
+                )}
+              </>
+            ) : (
+              <p className="warn">{health.message}</p>
+            )}
+            <p className="note">Fonts must be installed on this machine. The build never downloads one.</p>
+          </section>
+
+          <section className="panel">
+            <h2>How a book is stored</h2>
+            <p className="hint">
+              {base}.json is the book. <code>book.yaml</code> and <code>manuscript/</code> are written from it at build
+              time, so the compiler stays simple.
+            </p>
+            <p className="note mono">{root}</p>
+          </section>
         </aside>
       </div>
     </div>

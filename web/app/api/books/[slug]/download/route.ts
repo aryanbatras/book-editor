@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 
-import { outputFile } from "@/lib/books";
+import { outputFile } from "@/lib/compile";
 import { errorResponse } from "@/lib/http";
 
 export const dynamic = "force-dynamic";

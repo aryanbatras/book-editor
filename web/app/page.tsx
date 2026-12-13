@@ -1,68 +1,83 @@
 import Link from "next/link";
 
-import { CreateBook } from "@/components/CreateBook";
-import { listBooks } from "@/lib/books";
-import { projectRoot } from "@/lib/registry";
+import { LibraryActions } from "@/components/LibraryActions";
+import { coverStyle } from "@/lib/cover";
+import { listBooks } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
+function dateLabel(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
 export default async function LibraryPage() {
   const books = await listBooks();
+  const totalWords = books.reduce((sum, book) => sum + book.words, 0);
 
   return (
-    <div className="shell">
-      <header className="page-head">
+    <div className="page">
+      <header className="library-head">
         <div>
-          <p className="eyebrow">Local library</p>
-          <h1>A book is a folder.</h1>
+          <p className="eyebrow">Your shelf</p>
+          <h1>Books</h1>
           <p className="lede">
-            Write in plain text, change the print design, and build a DOCX and PDF on this machine. No account,
-            no cloud, no AI in the text.
+            {books.length === 0
+              ? "Write a book here. It stays on this machine as plain JSON, and builds to a print-ready PDF."
+              : `${books.length} ${books.length === 1 ? "book" : "books"} · ${totalWords.toLocaleString("en-GB")} words written`}
           </p>
+        </div>
+        <div className="library-actions">
+          <LibraryActions />
         </div>
       </header>
 
-      <div className="columns">
-        <section aria-labelledby="your-books">
-          <h2 id="your-books" className="eyebrow" style={{ marginBottom: "0.75rem" }}>
-            Books
-          </h2>
-          {books.length === 0 ? (
-            <div className="empty">
-              <p>No books yet. Create one in the panel, or import an existing @@ source.</p>
-              <p className="note">
-                A sample book lives at <code>examples/the-book-of-examples</code>. Its PDF is built by the tests.
-              </p>
-            </div>
-          ) : (
-            <ul className="book-list">
-              {books.map((book) => (
-                <li className="book-row" key={book.slug}>
-                  <Link href={`/books/${book.slug}`}>
-                    <h2>{book.title}</h2>
-                    {book.author && <p className="author">{book.author}</p>}
-                    <p className="book-meta">
-                      <span>{book.format === "annotations" ? "@@ annotations" : "Markdown"}</span>
-                      <span>
-                        {book.chapters} {book.chapters === 1 ? "chapter" : "chapters"}
-                      </span>
-                      <span>{book.words.toLocaleString("en-GB")} words</span>
-                    </p>
-                    {book.error && <p className="error">This project cannot be read: {book.error}</p>}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <aside aria-label="Create or import">
-          <CreateBook />
-          <p className="note">
-            Projects live under <code>{projectRoot}</code>. Every file stays readable outside this app.
+      {books.length === 0 ? (
+        <div className="shelf-empty">
+          <div className="shelf-empty-art" aria-hidden>
+            <span />
+            <span />
+            <span />
+          </div>
+          <h2>No books yet</h2>
+          <p>
+            Create a book to get a title page, front matter, chapters, and back matter. Or import an existing
+            <code> @@ </code>manuscript to see it parsed.
           </p>
-        </aside>
-      </div>
+        </div>
+      ) : (
+        <div className="shelf">
+          {books.map((book) => (
+            <Link href={`/books/${book.slug}`} className="book-card" key={book.slug}>
+              <div className="book-cover" style={coverStyle(book.slug + book.title)}>
+                <div className="book-cover-inner">
+                  <p className="book-cover-title">{book.title}</p>
+                  {book.subtitle && <p className="book-cover-subtitle">{book.subtitle}</p>}
+                </div>
+                <span className="book-spine" aria-hidden />
+                <p className="book-cover-author">{book.author}</p>
+              </div>
+              <div className="book-card-body">
+                <h2>{book.title}</h2>
+                <p className="book-card-meta">
+                  {book.chapters} {book.chapters === 1 ? "chapter" : "chapters"} · {book.words.toLocaleString("en-GB")}{" "}
+                  words
+                </p>
+                {book.description && <p className="book-card-desc">{book.description}</p>}
+                {book.error && <p className="form-error">{book.error}</p>}
+                <p className="book-card-date">Edited {dateLabel(book.updatedAt)}</p>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      {books.length > 0 && (
+        <p className="page-note">
+          Books live in <code>~/.book-editor/projects</code>. Open Settings to back them up as one JSON file.
+        </p>
+      )}
     </div>
   );
 }

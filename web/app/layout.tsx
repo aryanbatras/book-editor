@@ -1,35 +1,43 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { IconCloud, IconGrid, IconSettings } from "@/components/icons";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "Book Editor", template: "%s · Book Editor" },
-  description: "A local compiler for typeset books.",
+  description: "A local-first editor for books: write, structure, design, and build a print-ready PDF.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <body>
-        <header className="site-header">
-          <div className="shell">
-            <Link className="wordmark" href="/">
-              Book Editor<span>.</span>
+        <header className="app-header">
+          <div className="app-header-inner">
+            <Link href="/" className="wordmark">
+              <span className="wordmark-mark" aria-hidden>
+                B
+              </span>
+              <span className="wordmark-text">Book Editor</span>
             </Link>
-            <nav className="site-nav" aria-label="Main">
-              <Link href="/">Library</Link>
-              <Link href="/settings">Settings</Link>
+            <nav className="app-nav" aria-label="Main">
+              <Link href="/">
+                <IconGrid size={15} />
+                <span>Library</span>
+              </Link>
+              <Link href="/settings">
+                <IconSettings size={15} />
+                <span>Settings</span>
+              </Link>
             </nav>
+            <span className="app-badge" title="Books are stored on this machine">
+              <IconCloud size={14} />
+              Local first
+            </span>
           </div>
         </header>
-        <main>{children}</main>
-        <footer className="site-footer">
-          <div className="shell">
-            <span>Files stay on this machine. No account, no cloud.</span>
-            <span>Version 0.1</span>
-          </div>
-        </footer>
+        <main className="app-main">{children}</main>
       </body>
     </html>
   );

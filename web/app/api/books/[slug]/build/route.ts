@@ -1,4 +1,4 @@
-import { buildBook } from "@/lib/books";
+import { buildBook } from "@/lib/compile";
 import { errorResponse } from "@/lib/http";
 
 export const dynamic = "force-dynamic";

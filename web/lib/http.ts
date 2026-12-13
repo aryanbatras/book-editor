@@ -1,8 +1,12 @@
-import { NotFound } from "./books";
+import { BookError } from "./store";
 import { EngineError } from "./engine";
 
 export function errorResponse(error: unknown): Response {
-  const status = error instanceof NotFound ? 404 : 400;
+  if (error instanceof BookError) {
+    const status = error.code === "not_found" ? 404 : 400;
+    return Response.json({ error: { message: error.message, code: error.code } }, { status });
+  }
+  const status = 400;
   return Response.json(
     {
       error: {
