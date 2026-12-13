@@ -26,7 +26,7 @@ export class EngineError extends Error {
   }
 }
 
-function repoRoot(): string {
+export function repoRoot(): string {
   const cwd = process.cwd();
   if (existsSync(path.join(cwd, "engine", "book_engine", "__init__.py"))) return cwd;
   return path.resolve(cwd, "..");

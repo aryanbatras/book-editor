@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 BLOCK_KINDS = {
     "prose",
+    "code",
     "poem",
     "quote",
     "list",
@@ -50,13 +51,17 @@ STRUCTURAL_KINDS = {
 class Block:
     kind: str
     text: str
+    language: str = ""
 
     def __post_init__(self) -> None:
         if self.kind not in BLOCK_KINDS:
             raise ValueError(f"unknown block kind: {self.kind}")
 
     def to_dict(self) -> dict:
-        return {"kind": self.kind, "text": self.text}
+        data = {"kind": self.kind, "text": self.text}
+        if self.language:
+            data["language"] = self.language
+        return data
 
 
 @dataclass
@@ -116,7 +121,10 @@ class Section:
             echo_source=data.get("echo_source", ""),
             topics=list(data.get("topics", [])),
             tags=list(data.get("tags", [])),
-            blocks=[Block(b["kind"], b["text"]) for b in data.get("blocks", [])],
+            blocks=[
+                Block(b["kind"], b["text"], b.get("language", ""))
+                for b in data.get("blocks", [])
+            ],
             source=data.get("source", ""),
             order=float(data.get("order", 0.0)),
         )

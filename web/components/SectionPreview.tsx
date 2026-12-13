@@ -26,6 +26,16 @@ function Paragraphs({ text }: { text: string }) {
 }
 
 function RenderBlock({ block }: { block: Block }) {
+  if (block.kind === "code") {
+    return (
+      <div className="read-code-wrap">
+        {block.language && <span className="read-code-lang">{block.language}</span>}
+        <pre className="read-code">
+          <code>{block.text.replace(/\n+$/, "")}</code>
+        </pre>
+      </div>
+    );
+  }
   const html = inline(block.text);
   if (block.kind === "poem" || block.kind === "stanzas" || block.kind === "voice") {
     return (

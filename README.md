@@ -20,7 +20,12 @@ JSON file. Nothing needs an account, a cloud service, or an AI.
 - **Design the page.** Trim size, margins, body and display fonts, size,
   leading, poem size, chapter ornament, title page, copyright page, dedication,
   and contents.
-- **Export.** The whole book or one part, as Markdown, plain text, or JSON.
+- **Write with an AI.** A built-in guide holds a copy-paste prompt and the full
+  `@@` language. An AI writes one text file; import it and the book is here.
+- **Keep code literal.** A code block is never reinterpreted. Spaces, tabs,
+  symbols, and HTML stay exactly as written, for technical books.
+- **Export.** The whole book or one part, as Markdown, engine Markdown, `@@`
+  source, plain text, or JSON.
 - **Build.** The compiler writes a DOCX interior and converts it to PDF with
   LibreOffice, with mirrored margins, running heads, and page numbers.
 - **Back up.** One JSON file holds every book and every word. Restore it later
@@ -31,6 +36,36 @@ JSON file. Nothing needs an account, a cloud service, or an AI.
 ![Read view](docs/screenshots/read.png)
 
 ![Design and build](docs/screenshots/build.png)
+
+## AI native
+
+The editor is built for an AI writer. The page at `/guide` holds the whole
+format and a prompt you can copy in one click.
+
+![The AI guide](docs/screenshots/guide.png)
+
+Give a model the prompt. It writes a `.md` or `.txt` file with `@@` markers.
+Import that file and the editor reads every part: front matter, parts,
+chapters, poems, lists, and code. A chapter labelled `PREFACE` goes to front
+matter. A chapter labelled `EPILOGUE` or `APPENDIX` goes to back matter.
+
+Code stays literal inside a code block:
+
+```text
+@@CODE|python
+def add(a, b):
+    return a + b
+@@END
+```
+
+![A code block in the studio](docs/screenshots/code-block.png)
+
+That code is set in a monospaced font on the page:
+
+![A code page in the PDF](docs/screenshots/pdf-code-page.png)
+
+The guide is also a file: <code>docs/ai-guide.md</code>. It is served at
+`/api/guide?part=prompt` and `/api/guide?part=full`.
 
 A built chapter in the PDF:
 
@@ -86,8 +121,12 @@ installed on the machine; the build never downloads one.
 ## Import an existing manuscript
 
 Use **Import** on the library page with a path, or paste the text. The importer
-reads the `@@` annotation format and Markdown sections. The source file is not
-changed.
+reads the `@@` annotation format, Markdown sections, and the engine Markdown
+that this app exports. The source file is not changed.
+
+Every export imports again: Markdown, engine Markdown, `@@` source, text, and
+JSON. The round trip keeps the part kinds, the block kinds, the code
+languages, and the code text.
 
 The Book of Rose was used as the test case:
 
@@ -136,5 +175,7 @@ and no request that leaves the machine.
 - **Index generation from the built PDF**, and the Rose signature rules.
 - **EPUB and MOBI export**, cover upload, and DOCX import.
 - **Undo history.** Saves go to disk; there is no undo stack across reloads.
+- **Syntax colour in code blocks.** Code is set in one colour, in the studio
+  and in the PDF.
 
 Read [docs/spec.md](docs/spec.md) for the full design.

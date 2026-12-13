@@ -11,8 +11,12 @@ export async function GET(request: Request, context: Context) {
     const url = new URL(request.url);
     const kind = url.searchParams.get("kind") === "section" ? "section" : "book";
     const format = url.searchParams.get("format");
-    if (format !== "md" && format !== "txt" && format !== "json") {
-      return Response.json({ error: { message: "format must be md, txt, or json." } }, { status: 400 });
+    const formats = ["md", "engine", "annotations", "txt", "json"];
+    if (!format || !formats.includes(format)) {
+      return Response.json(
+        { error: { message: "format must be md, engine, annotations, txt, or json." } },
+        { status: 400 },
+      );
     }
     const { filename, type, content } = await exportDocument(
       slug,

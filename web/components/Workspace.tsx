@@ -517,6 +517,16 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
                       >
                         <IconChevronDown size={13} />
                       </button>
+                      {block.kind === "code" && (
+                        <input
+                          className="block-lang"
+                          type="text"
+                          value={block.language ?? ""}
+                          placeholder="language"
+                          aria-label="Code language"
+                          onChange={(event) => updateBlock(active.id, block.id, { language: event.target.value })}
+                        />
+                      )}
                       <button type="button" className="icon-btn danger" title="Delete block" onClick={() => removeBlock(block.id)}>
                         <IconTrash size={13} />
                       </button>
@@ -612,6 +622,12 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
                   <a className="chip-btn" href={`/api/books/${slug}/export?kind=section&format=md&id=${active.id}`}>
                     Markdown
                   </a>
+                  <a className="chip-btn" href={`/api/books/${slug}/export?kind=section&format=engine&id=${active.id}`}>
+                    Engine
+                  </a>
+                  <a className="chip-btn" href={`/api/books/${slug}/export?kind=section&format=annotations&id=${active.id}`}>
+                    @@
+                  </a>
                   <a className="chip-btn" href={`/api/books/${slug}/export?kind=section&format=txt&id=${active.id}`}>
                     Text
                   </a>
@@ -657,6 +673,12 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
             <div className="export-row">
               <a className="chip-btn" href={`/api/books/${slug}/export?kind=book&format=md`}>
                 Markdown
+              </a>
+              <a className="chip-btn" href={`/api/books/${slug}/export?kind=book&format=engine`}>
+                Engine
+              </a>
+              <a className="chip-btn" href={`/api/books/${slug}/export?kind=book&format=annotations`}>
+                @@ source
               </a>
               <a className="chip-btn" href={`/api/books/${slug}/export?kind=book&format=txt`}>
                 Text

@@ -22,6 +22,8 @@ BLOCK_MARKERS = {
     "@@NUMBERED": "numbered",
     "@@STANZAS": "stanzas",
     "@@CLOSING": "heading",
+    "@@CODE": "code",
+    "@@SNIPPET": "code",
 }
 
 KIND_MARKERS = {
@@ -34,6 +36,7 @@ KIND_MARKERS = {
     "twocol": "@@TWOCOL",
     "voice": "@@VOICE",
     "heading": "@@HEADING",
+    "code": "@@CODE",
 }
 
 STRUCTURAL_PREFIXES = (
@@ -175,10 +178,12 @@ def split_annotations(text: str, path: str = "") -> list[Section]:
             index += 1
             continue
 
-        if line in BLOCK_MARKERS:
-            body, index = _read_block(lines, index, line, path)
-            kind = BLOCK_MARKERS[line]
-            block = Block(kind, _canonical(kind, body))
+        marker = line.split("|", 1)[0] if line.startswith(("@@CODE|", "@@SNIPPET|")) else line
+        if marker in BLOCK_MARKERS:
+            body, index = _read_block(lines, index, marker, path)
+            kind = BLOCK_MARKERS[marker]
+            language = line.split("|", 1)[1].strip() if "|" in line else ""
+            block = Block(kind, _canonical(kind, body), language)
             if current is None:
                 push(Section(kind="section", blocks=[block]))
             else:
@@ -254,7 +259,10 @@ def write_annotations(sections: list[Section]) -> str:
             out.append("@@END")
             blank()
         for block in blocks:
-            out.append(KIND_MARKERS[block.kind])
+            marker = KIND_MARKERS[block.kind]
+            if block.kind == "code" and block.language:
+                marker = f"{marker}|{block.language}"
+            out.append(marker)
             out.extend(block.text.split("\n"))
             out.append("@@END")
             blank()

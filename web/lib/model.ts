@@ -1,11 +1,22 @@
 // Shared document model. No Node imports here: the browser uses this too.
 
-export type BlockKind = "prose" | "poem" | "quote" | "heading" | "list" | "numbered" | "stanzas" | "voice" | "twocol";
+export type BlockKind =
+  | "prose"
+  | "poem"
+  | "quote"
+  | "heading"
+  | "list"
+  | "numbered"
+  | "stanzas"
+  | "voice"
+  | "twocol"
+  | "code";
 
 export type Block = {
   id: string;
   kind: BlockKind;
   text: string;
+  language?: string;
 };
 
 export type SectionKind =
@@ -161,6 +172,7 @@ export const BLOCK_KINDS: { kind: BlockKind; label: string }[] = [
   { kind: "stanzas", label: "Stanzas" },
   { kind: "voice", label: "Voice" },
   { kind: "twocol", label: "Two columns" },
+  { kind: "code", label: "Code" },
 ];
 
 export function sectionName(section: Section): string {

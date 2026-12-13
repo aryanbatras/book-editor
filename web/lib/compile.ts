@@ -2,7 +2,16 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { engineJson } from "./engine";
-import { bookMarkdown, bookText, engineFiles, sectionMarkdownForReaders, sectionText } from "./format";
+import {
+  annotationsSource,
+  bookEngineMarkdown,
+  bookMarkdown,
+  bookText,
+  engineFiles,
+  sectionMarkdown,
+  sectionMarkdownForReaders,
+  sectionText,
+} from "./format";
 import { BookError, bookRoot, findEntry, loadBook, saveBook } from "./store";
 import type { Book, Section } from "./model";
 
@@ -61,7 +70,7 @@ export async function outputFile(slug: string, format: "pdf" | "docx"): Promise<
 }
 
 export type ExportKind = "book" | "section";
-export type ExportFormat = "md" | "txt" | "json";
+export type ExportFormat = "md" | "engine" | "annotations" | "txt" | "json";
 
 export async function exportDocument(
   slug: string,
@@ -77,25 +86,30 @@ export async function exportDocument(
       return { filename: `${base}.json`, type: "application/json", content: JSON.stringify(book, null, 2) + "\n" };
     }
     if (format === "txt") return { filename: `${base}.txt`, type: "text/plain", content: bookText(book) };
+    if (format === "annotations") {
+      return { filename: `${base}.source`, type: "text/plain", content: annotationsSource(book.sections) };
+    }
+    if (format === "engine") {
+      return { filename: `${base}-engine.md`, type: "text/markdown", content: bookEngineMarkdown(book) };
+    }
     return { filename: `${base}.md`, type: "text/markdown", content: bookMarkdown(book) };
   }
 
   const section = book.sections.find((item) => item.id === sectionId);
   if (!section) throw new BookError("That section does not exist.", "not_found");
   const name = (section.title || section.label || "section").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const stem = `${base}-${name || "section"}`;
   if (format === "json") {
-    return {
-      filename: `${base}-${name || "section"}.json`,
-      type: "application/json",
-      content: JSON.stringify(section, null, 2) + "\n",
-    };
+    return { filename: `${stem}.json`, type: "application/json", content: JSON.stringify(section, null, 2) + "\n" };
   }
-  if (format === "txt") return { filename: `${base}-${name || "section"}.txt`, type: "text/plain", content: sectionText(section) };
-  return {
-    filename: `${base}-${name || "section"}.md`,
-    type: "text/markdown",
-    content: sectionMarkdownForReaders(section),
-  };
+  if (format === "txt") return { filename: `${stem}.txt`, type: "text/plain", content: sectionText(section) };
+  if (format === "annotations") {
+    return { filename: `${stem}.source`, type: "text/plain", content: annotationsSource([section]) };
+  }
+  if (format === "engine") {
+    return { filename: `${stem}-engine.md`, type: "text/markdown", content: sectionMarkdown(section, 1) };
+  }
+  return { filename: `${stem}.md`, type: "text/markdown", content: sectionMarkdownForReaders(section) };
 }
 
 /** Save the whole book, then write the compiler files as a side effect. */

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { IconCloud, IconGrid, IconSettings } from "@/components/icons";
+import { IconCloud, IconFile, IconGrid, IconSettings } from "@/components/icons";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -25,6 +25,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <Link href="/">
                 <IconGrid size={15} />
                 <span>Library</span>
+              </Link>
+              <Link href="/guide">
+                <IconFile size={15} />
+                <span>AI guide</span>
               </Link>
               <Link href="/settings">
                 <IconSettings size={15} />

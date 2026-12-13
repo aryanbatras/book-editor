@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { parseAnnotations, parseMarkdownSection } from "./annotations";
+import { looksLikeAnnotations, parseAnnotations, parseMarkdownBook, parseMarkdownSection } from "./annotations";
 import { engineJson } from "./engine";
 import { newBlock, newId, slugify } from "./ids";
 import { defaultDesign, type Book, type Block, type BookSummary, type Section, type SectionKind } from "./model";
@@ -252,6 +252,7 @@ function normaliseSection(raw: Partial<Section>): Section {
         id: typeof block.id === "string" && block.id ? block.id : newId("b"),
         kind: block.kind ?? "prose",
         text: String(block.text ?? ""),
+        ...(block.language ? { language: String(block.language) } : {}),
       })),
     createdAt: raw.createdAt ?? now,
     updatedAt: raw.updatedAt ?? now,
@@ -416,14 +417,17 @@ export async function importBook(input: {
   let title = input.title?.trim() ?? "";
 
   if (input.text?.trim()) {
-    if (input.text.includes("@@")) {
+    if (looksLikeAnnotations(input.text)) {
       const parsed = parseAnnotations(input.text);
       sections = parsed.sections;
       warnings.push(...parsed.warnings);
     } else {
-      const section = parseMarkdownSection(input.text);
-      if (section) sections.push(section);
-      else sections.push(normaliseSection({ kind: "chapter", blocks: [newBlock("prose", input.text.trim())] }));
+      const parsed = parseMarkdownBook(input.text);
+      warnings.push(...parsed.warnings);
+      sections = parsed.sections;
+      if (!sections.length) {
+        sections.push(normaliseSection({ kind: "chapter", blocks: [newBlock("prose", input.text.trim())] }));
+      }
     }
   } else {
     const source = await expandPath(input.source ?? "");
@@ -439,14 +443,18 @@ export async function importBook(input: {
       return { slug: entry.slug, warnings: ["The folder is linked in place. Its files stay where they are."] };
     }
     const text = await fs.readFile(source, "utf8");
-    if (text.includes("@@")) {
+    if (looksLikeAnnotations(text)) {
       const parsed = parseAnnotations(text);
       sections = parsed.sections;
       warnings.push(...parsed.warnings);
     } else {
-      const section = parseMarkdownSection(text);
-      if (section) sections.push(section);
-      else sections.push(normaliseSection({ kind: "chapter", blocks: [newBlock("prose", text.trim())] }));
+      const parsed = parseMarkdownBook(text);
+      warnings.push(...parsed.warnings);
+      sections = parsed.sections;
+      if (!sections.length) {
+        const single = parseMarkdownSection(text);
+        sections.push(single ?? normaliseSection({ kind: "chapter", blocks: [newBlock("prose", text.trim())] }));
+      }
     }
     if (!title) title = path.basename(source).replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
   }

@@ -1,0 +1,63 @@
+@@CHAPTER|PREFACE|A book written by a machine|
+@@PROSE
+This file is a test. It was written as if an AI had made it, then imported without a single edit.
+It uses every part of the @@ language that a technical book needs.
+@@END
+
+@@PROLOGUE|PROLOGUE|The first program|
+@@PROSE
+Every programmer remembers one small program that worked on the first try.
+This book is about that feeling, and about the work that makes it rare.
+@@END
+
+@@PART|PART ONE|The shapes of small programs
+@@CHAPTER|CHAPTER ONE|Start with one line|
+@@TOPICS|I. Reading
+@@TOPICS|II. Changing
+@@EPIGRAPH|Simplicity is a slow habit.|A notebook
+@@PROSE
+A program begins as a sentence. Write the sentence first, in your own words, and keep it short.
+@@END
+@@CODE|python
+def add(a, b):
+    return a + b
+@@END
+@@PROSE
+That is the whole shape. A name, two inputs, one output, and no surprise.
+@@END
+@@CHAPTER|CHAPTER TWO|Names that carry weight|
+@@INTRO
+Names do the quiet work of a program. When a name is wrong, every line after it feels wrong.
+@@END
+@@PROSE
+A good name answers a question before it is asked. It says what the value means, not what type it is.
+@@END
+@@CODE|typescript
+type Page = {
+  title: string;
+  body: string[];
+};
+
+function words(page: Page): number {
+  return page.body.join(" ").split(/\s+/).filter(Boolean).length;
+}
+@@END
+@@POEM
+A name is a handle
+on a door you cannot see.
+Choose it slowly.
+@@END
+@@QUOTE
+Programs are read far more often than they are written.
+@@END
+@@CHAPTER|EPILOGUE|Leave the light on|
+@@PROSE
+Finish the small thing. Name it well. Then close the editor and walk away.
+@@END
+@@PART|APPENDIX A|A checklist
+@@PROSE
+Read the sentence out loud. Name the value after its meaning. Delete one line before you add two.
+@@END
+@@CODE|bash
+python -m book_engine build ./my-book --format both
+@@END

@@ -79,6 +79,12 @@ export default async function BuildPage({ params }: Props) {
           <a className="btn btn-quiet" href={`/api/books/${slug}/export?kind=book&format=md`}>
             <IconDownload size={15} /> Markdown
           </a>
+          <a className="btn btn-quiet" href={`/api/books/${slug}/export?kind=book&format=engine`}>
+            <IconDownload size={15} /> Engine
+          </a>
+          <a className="btn btn-quiet" href={`/api/books/${slug}/export?kind=book&format=annotations`}>
+            <IconDownload size={15} /> @@
+          </a>
           <a className="btn btn-quiet" href={`/api/books/${slug}/export?kind=book&format=txt`}>
             <IconDownload size={15} /> Text
           </a>

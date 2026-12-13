@@ -13,7 +13,7 @@ from .annotations import ParseError
 
 
 FRONT_MATTER = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.S)
-FENCE_OPEN = re.compile(r"^:::\s*([a-z]+)\s*$")
+FENCE_OPEN = re.compile(r"^:::\s*([a-z]+)(?:\s+([A-Za-z0-9+#._/-]+))?\s*$")
 _SLUG = re.compile(r"[^a-z0-9]+")
 
 
@@ -52,6 +52,7 @@ def parse_blocks(body: str, path: str = "", *, first_line: int = 1) -> tuple[str
                 f"text outside a block: {line!r}", path=path, line=first_line + index
             )
         kind = match.group(1)
+        language = (match.group(2) or "").strip()
         if kind != "intro" and kind not in BLOCK_KINDS:
             raise ParseError(
                 f"unknown block kind {kind!r}", path=path, line=first_line + index
@@ -69,7 +70,7 @@ def parse_blocks(body: str, path: str = "", *, first_line: int = 1) -> tuple[str
         if kind == "intro":
             intro = text
         else:
-            blocks.append(Block(kind, text))
+            blocks.append(Block(kind, text, language))
         index += 1
     return intro, blocks
 
@@ -166,7 +167,10 @@ def render_section(section: Section, order: float) -> str:
     if section.intro:
         parts.append("::: intro\n" + section.intro.rstrip("\n") + "\n:::\n")
     for block in section.blocks:
-        parts.append(f"::: {block.kind}\n" + block.text.rstrip("\n") + "\n:::\n")
+        info = f" {block.language}" if block.kind == "code" and block.language else ""
+        parts.append(
+            f"::: {block.kind}{info}\n" + block.text.rstrip("\n") + "\n:::\n"
+        )
     return "\n".join(parts)
 
 

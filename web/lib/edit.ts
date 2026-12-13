@@ -134,6 +134,7 @@ export function patchSection(book: Book, id: string, changes: Record<string, unk
           id: typeof block.id === "string" && block.id ? block.id : newId("b"),
           kind: block.kind,
           text: typeof block.text === "string" ? block.text : "",
+          ...(typeof block.language === "string" && block.language ? { language: block.language } : {}),
         }));
     }
     return next;

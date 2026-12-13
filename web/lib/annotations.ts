@@ -20,6 +20,8 @@ const BLOCK_MARKERS: Record<string, BlockKind> = {
   "@@STANZAS": "stanzas",
   "@@HEADING": "heading",
   "@@CLOSING": "heading",
+  "@@CODE": "code",
+  "@@SNIPPET": "code",
 };
 
 const SINGLE: Record<string, SectionKind> = {
@@ -33,6 +35,34 @@ export type ImportResult = {
   sections: Section[];
   warnings: string[];
 };
+
+/**
+ * A source writes @@CHAPTER for everything. The label tells us where the part
+ * belongs: PREFACE is front matter, EPILOGUE is back matter, and so on.
+ */
+function kindFromLabel(kind: SectionKind, label: string): SectionKind {
+  const tag = label
+    .toUpperCase()
+    .replace(/[^A-Z ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (kind === "part" && tag.startsWith("APPENDIX")) return "appendix";
+  if (kind !== "chapter" && kind !== "prologue") return kind;
+  if (tag === "PREFACE") return "preface";
+  if (tag === "FOREWORD") return "foreword";
+  if (tag.startsWith("ACKNOWLEDGEMENT") || tag.startsWith("ACKNOWLEDGMENT")) return "acknowledgements";
+  if (tag === "INTRODUCTION") return "introduction";
+  if (tag === "DEDICATION") return "dedication";
+  if (tag === "EPIGRAPH") return "epigraph";
+  if (tag === "EPILOGUE") return "epilogue";
+  if (tag === "AFTERWORD") return "afterword";
+  if (tag.startsWith("APPENDIX")) return "appendix";
+  if (tag === "GLOSSARY") return "glossary";
+  if (tag.startsWith("BIBLIOGRAPH")) return "bibliography";
+  if (tag === "INDEX") return "index";
+  if (tag === "ABOUT THE AUTHOR" || tag === "THE AUTHOR") return "about_author";
+  return kind;
+}
 
 function canonical(kind: BlockKind, text: string): string {
   if (kind === "prose" || kind === "quote" || kind === "voice") {
@@ -66,6 +96,26 @@ function emptySection(kind: SectionKind, fields: Partial<Section> = {}): Section
 
 export function looksLikeAnnotations(text: string): boolean {
   return /^@@(PROLOGUE|CHAPTER|PART|DIVISION|PIECE|PRACTICE)\|/m.test(text);
+}
+
+export function looksLikeEngineMarkdown(text: string): boolean {
+  return text.includes("<!-- book-section -->");
+}
+
+/** Read the multi-section Markdown that this app exports. */
+export function parseMarkdownBook(text: string): ImportResult {
+  const warnings: string[] = [];
+  const chunks = looksLikeEngineMarkdown(text)
+    ? text.split(/<!--\s*book-section\s*-->/)
+    : [text];
+  const sections: Section[] = [];
+  for (const chunk of chunks) {
+    if (!chunk.trim()) continue;
+    const section = parseMarkdownSection(chunk.trim() + "\n");
+    if (section) sections.push(section);
+    else warnings.push("A part of the Markdown had no section to read.");
+  }
+  return { sections, warnings };
 }
 
 export function parseAnnotations(text: string): ImportResult {
@@ -103,8 +153,8 @@ export function parseAnnotations(text: string): ImportResult {
 
     if (line.startsWith("@@CHAPTER|") || line.startsWith("@@PROLOGUE|")) {
       const parts = line.slice(2).split("|", 4);
-      const kind: SectionKind = parts[0] === "PROLOGUE" ? "prologue" : "chapter";
-      const section = emptySection(kind, {
+      const marker: SectionKind = parts[0] === "PROLOGUE" ? "prologue" : "chapter";
+      const section = emptySection(kindFromLabel(marker, parts[1] ?? ""), {
         label: parts[1] ?? "",
         title: parts[2] ?? "",
         subtitle: parts[3] ?? "",
@@ -147,7 +197,7 @@ export function parseAnnotations(text: string): ImportResult {
     if (line.startsWith("@@DIVISION|") || line.startsWith("@@PART|")) {
       const parts = line.slice(2).split("|");
       push(
-        emptySection("part", {
+        emptySection(kindFromLabel("part", parts[1] ?? ""), {
           label: parts[1] ?? "",
           title: parts[2] ?? "",
         }),
@@ -186,12 +236,14 @@ export function parseAnnotations(text: string): ImportResult {
       continue;
     }
 
-    if (BLOCK_MARKERS[line]) {
+    const blockMarker = line.startsWith("@@CODE|") || line.startsWith("@@SNIPPET|") ? line.split("|")[0] : line;
+    if (BLOCK_MARKERS[blockMarker]) {
       const block = readBlock(index, line);
       if (!block) break;
       const [body, next] = block;
-      const kind = BLOCK_MARKERS[line];
-      const built: Block = newBlock(kind, canonical(kind, body));
+      const kind = BLOCK_MARKERS[blockMarker];
+      const language = line.includes("|") ? line.split("|").slice(1).join("|").trim() : "";
+      const built: Block = newBlock(kind, canonical(kind, body), language);
       if (current === null) push(emptySection("section", { blocks: [built] }));
       else (current as Section).blocks.push(built);
       index = next;
@@ -240,15 +292,15 @@ export function parseMarkdownSection(text: string): Section | null {
   }
   const kind = typeof meta.kind === "string" ? meta.kind : "";
   const blocks: Block[] = [];
-  for (const fence of body.matchAll(/^:::\s*([a-z]+)\s*\n([\s\S]*?)\n:::[ \t]*$/gm)) {
+  for (const fence of body.matchAll(/^:::\s*([a-z]+)(?:\s+(\S+))?\s*\n([\s\S]*?)\n:::[ \t]*$/gm)) {
     const blockKind = fence[1] as BlockKind;
     if (fence[1] === "intro") {
-      blocks.unshift(newBlock("prose", fence[2].replace(/\n$/, "")));
+      blocks.unshift(newBlock("prose", fence[3].replace(/\n$/, "")));
       continue;
     }
-    const known = ["prose", "poem", "quote", "list", "numbered", "stanzas", "twocol", "voice", "heading"];
+    const known = ["prose", "poem", "quote", "list", "numbered", "stanzas", "twocol", "voice", "heading", "code"];
     if (!known.includes(blockKind)) continue;
-    blocks.push(newBlock(blockKind, fence[2].replace(/\n$/, "")));
+    blocks.push(newBlock(blockKind, fence[3].replace(/\n$/, ""), fence[2] ?? ""));
   }
   if (!blocks.length && !kind) return null;
   const section = emptySection((kind as SectionKind) || "chapter", {

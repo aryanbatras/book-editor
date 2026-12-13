@@ -356,9 +356,38 @@ def _twocol(doc, text: str, geometry: Geometry) -> None:
     spacer.paragraph_format.space_after = Pt(0)
 
 
+def _code(doc, block: Block, geometry: Geometry) -> None:
+    """A code block is literal: no inline parsing, spaces kept, one line each."""
+    size = max(7.0, geometry.body_size - 1.0)
+    lines = block.text.replace("\t", "    ").split("\n")
+    for index, line in enumerate(lines):
+        paragraph = doc.add_paragraph()
+        fmt = paragraph.paragraph_format
+        fmt.space_before = Pt(0)
+        fmt.space_after = Pt(0)
+        fmt.line_spacing = 1.06
+        fmt.left_indent = Inches(0.14)
+        fmt.right_indent = Inches(0.14)
+        fmt.first_line_indent = Inches(0)
+        fmt.keep_together = True
+        if index < len(lines) - 1:
+            fmt.keep_with_next = True
+        run = paragraph.add_run(line if line else " ")
+        run.font.name = "Courier New"
+        run.font.size = Pt(size)
+        run.font.color.rgb = RGBColor(0x22, 0x22, 0x22)
+    spacer = doc.add_paragraph()
+    spacer.paragraph_format.space_after = Pt(0)
+    spacer.paragraph_format.space_before = Pt(0)
+    spacer.paragraph_format.line_spacing = 0.7
+
+
 def _block(doc, block: Block, config: dict, geometry: Geometry, *, first: bool = False) -> bool:
     if block.kind == "prose":
         return _prose(doc, block.text, config, geometry, first=first)
+    if block.kind == "code":
+        _code(doc, block, geometry)
+        return False
     if block.kind == "poem" or block.kind == "stanzas":
         _poem(doc, block.text, geometry)
     elif block.kind == "quote":

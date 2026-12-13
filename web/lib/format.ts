@@ -78,7 +78,8 @@ export function sectionBlocks(section: Section): string {
   for (const block of section.blocks) {
     const text = block.text.replace(/\n+$/, "");
     if (!text.trim()) continue;
-    parts.push(`::: ${block.kind}\n${text}\n:::\n`);
+    const info = block.kind === "code" && block.language ? ` ${block.language}` : "";
+    parts.push(`::: ${block.kind}${info}\n${text}\n:::\n`);
   }
   return parts.join("\n");
 }
@@ -128,6 +129,11 @@ function blockToMarkdown(section: Section): string[] {
       case "voice":
         out.push(text, "");
         break;
+      case "code": {
+        const info = block.language || "";
+        out.push(`\`\`\`${info}`, text, "\`\`\`", "");
+        break;
+      }
       default:
         out.push(text, "");
         break;
@@ -166,6 +172,80 @@ export function bookMarkdown(book: Book): string {
     parts.push("---", "", sectionMarkdownForReaders(section).trim(), "");
   }
   return parts.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+
+export const SECTION_MARKER: Record<string, string> = {
+  chapter: "@@CHAPTER",
+  prologue: "@@PROLOGUE",
+  part: "@@PART",
+  piece: "@@PIECE",
+  practice: "@@PRACTICE",
+  section: "@@SECTION",
+  subhead: "@@SUBHEAD",
+  versepart: "@@VERSEPART",
+  note: "@@NOTE",
+};
+
+const BLOCK_MARKER: Record<string, string> = {
+  prose: "@@PROSE",
+  poem: "@@POEM",
+  quote: "@@QUOTE",
+  list: "@@LIST",
+  numbered: "@@NUMBERED",
+  stanzas: "@@STANZAS",
+  twocol: "@@TWOCOL",
+  voice: "@@VOICE",
+  heading: "@@HEADING",
+  code: "@@CODE",
+};
+
+function annotationHead(section: Section): string {
+  const engine = sectionInfo(section.kind).engine;
+  if (engine === "part" || section.kind === "part") {
+    return `@@PART|${section.label}|${section.title}`;
+  }
+  if (engine === "piece") return `@@PIECE|${section.title}`;
+  if (engine === "practice") return `@@PRACTICE|${section.title}`;
+  if (engine === "section") return `@@SECTION|${section.title}`;
+  if (engine === "subhead") return `@@SUBHEAD|${section.title}`;
+  if (engine === "versepart") return `@@VERSEPART|${section.title}`;
+  if (engine === "note") return `@@NOTE|${section.title}`;
+  const marker = section.kind === "prologue" ? "@@PROLOGUE" : "@@CHAPTER";
+  return `${marker}|${section.label}|${section.title}|${section.subtitle}`;
+}
+
+/** The single-file @@ source that the compiler and the importer both read. */
+export function annotationsSource(sections: Section[]): string {
+  const out: string[] = [];
+  for (const section of sections) {
+    out.push(annotationHead(section));
+    if (section.epigraph) {
+      out.push(`@@EPIGRAPH|${section.epigraph}|${section.epigraphSource}`);
+    }
+    for (const topic of section.topics) out.push(`@@TOPICS|${topic}`);
+    for (const block of section.blocks) {
+      const text = block.text.replace(/\n+$/, "");
+      if (!text.trim()) continue;
+      const marker = BLOCK_MARKER[block.kind] ?? "@@PROSE";
+      const head = block.kind === "code" && block.language ? `${marker}|${block.language}` : marker;
+      out.push(head, ...(block.kind === "code" ? text.split("\n") : canonLines(block.kind, text)), "@@END", "");
+    }
+    out.push("");
+  }
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+
+function canonLines(kind: string, text: string): string[] {
+  if (kind === "prose" || kind === "quote" || kind === "voice") {
+    return text.split(/\n\s*\n/).map((part) => part.replace(/\n/g, " ").trim()).filter(Boolean);
+  }
+  return text.split("\n");
+}
+
+/** Engine-readable Markdown: every section with frontmatter, split by a marker. */
+export function bookEngineMarkdown(book: Book): string {
+  const parts = book.sections.map((section, index) => sectionMarkdown(section, index + 1).trim());
+  return parts.join("\n\n<!-- book-section -->\n\n") + "\n";
 }
 
 export function sectionText(section: Section): string {

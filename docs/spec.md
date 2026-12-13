@@ -121,7 +121,8 @@ Section kinds and their group:
 | back | epilogue, afterword, appendix, note, glossary, bibliography, index, about_author |
 
 Block kinds: `prose`, `poem`, `quote`, `heading`, `list`, `numbered`,
-`stanzas`, `voice`, `twocol`.
+`stanzas`, `voice`, `twocol`, `code`. A code block carries an optional
+`language` and is stored literally: no inline parsing, spaces and symbols kept.
 
 The library registry is `~/.book-editor/library.json`. A folder that already
 has `book.yaml` but no `book.json` is read once with `book_engine inspect` and
@@ -144,8 +145,17 @@ imported source becomes `part`.
 The importer reads the `@@` annotation language: `@@PROLOGUE`, `@@CHAPTER`,
 `@@DIVISION`, `@@PART`, `@@PIECE`, `@@PRACTICE`, `@@SECTION`, `@@SUBHEAD`,
 `@@VERSEPART`, `@@NOTE`, `@@INTRO`, `@@ECHO`, `@@TOPICS`, `@@EPIGRAPH`, and the
-block markers. Prose lines are paragraphs, verse keeps its line structure.
-Unknown lines are reported as warnings, not fatal errors.
+block markers, including `@@CODE|language`. Prose lines are paragraphs, verse
+keeps its line structure, code keeps every character. Unknown lines are
+reported as warnings, not fatal errors.
+
+A source writes `@@CHAPTER` for everything. The importer moves a part by its
+label: `PREFACE`, `FOREWORD`, `ACKNOWLEDGEMENTS`, `INTRODUCTION`, and
+`DEDICATION` go to front matter; `EPILOGUE`, `AFTERWORD`, `APPENDIX`,
+`GLOSSARY`, `BIBLIOGRAPHY`, and `INDEX` go to back matter.
+
+Exports and imports round-trip: readable Markdown, engine Markdown with
+delimiters and a `<!-- book-section -->` separator, `@@` source, text, JSON.
 
 ## 7. Local UI
 
@@ -156,6 +166,8 @@ Unknown lines are reported as warnings, not fatal errors.
   epigraph, topics, tags, book details, and export.
 - `/books/[slug]/build` — design, build, downloads, compiler health, the
   manuscript list.
+- `/guide` — the AI guide: a copy-paste prompt, the full `@@` language, block
+  reference, print options, and a complete example, with copy buttons.
 - `/settings` — paths, compiler health, backup and restore.
 
 Writes are explicit in the model and automatic in practice: a change is saved
@@ -179,9 +191,11 @@ POST   /api/books/:slug/sections      add | move | duplicate | remove
 PATCH  /api/books/:slug/sections/:id  section fields and blocks
 POST   /api/books/:slug/build         docx | pdf | both
 GET    /api/books/:slug/download      format=docx|pdf
-GET    /api/books/:slug/export        kind=book|section, format=md|txt|json
+GET    /api/books/:slug/export        kind=book|section,
+                                      format=md|engine|annotations|txt|json
 GET    /api/backup                    every book as one JSON file
 POST   /api/backup                    restore a backup
+GET    /api/guide                     part=prompt|full, as a download
 ```
 
 Slugs are checked against `^[a-z0-9][a-z0-9-]{0,80}$` before any path is
@@ -204,6 +218,10 @@ built. No route reads outside the project root except an explicit import path.
 - Build: DOCX and PDF build in 9.5 s, 126 pages, no warnings, trim 360 × 576 pt.
 - Export: the Markdown book writes 236 KB with 168 headings.
 - API: section patch, add, move, remove, and backup routes answer correctly.
+- Code: the sample AI book imports with 3 code blocks and their languages,
+  builds 10 pages, and the PDF text uses a monospaced font.
+- Round trip: the sample book exports to `@@` source and to engine Markdown,
+  imports again, and keeps every part, block kind, language, and code line.
 
 ## 11. Next
 

@@ -11,8 +11,8 @@ export function newId(prefix = ""): string {
   return prefix ? `${prefix}_${out}` : out;
 }
 
-export function newBlock(kind: BlockKind = "prose", text = ""): Block {
-  return { id: newId("b"), kind, text };
+export function newBlock(kind: BlockKind = "prose", text = "", language = ""): Block {
+  return language ? { id: newId("b"), kind, text, language } : { id: newId("b"), kind, text };
 }
 
 export function slugify(value: string, fallback = "book"): string {
