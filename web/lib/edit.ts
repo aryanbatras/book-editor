@@ -143,7 +143,7 @@ export function patchSection(book: Book, id: string, changes: Record<string, unk
   return { ...book, sections, updatedAt: new Date().toISOString() };
 }
 
-const BOOK_FIELDS = ["title", "subtitle", "author", "edition", "language", "description"] as const;
+const BOOK_FIELDS = ["title", "subtitle", "author", "edition", "language", "description", "coverSeed"] as const;
 
 export function patchBook(book: Book, changes: Record<string, unknown>): Book {
   const next: Book = { ...book, updatedAt: new Date().toISOString() };

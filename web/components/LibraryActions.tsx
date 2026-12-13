@@ -58,74 +58,83 @@ export function LibraryActions() {
 
   return (
     <>
-      <button type="button" className="btn btn-primary" onClick={() => open("new")}>
-        <IconPlus size={16} /> New book
+      <button type="button" className="btn btn-solid" onClick={() => open("new")}>
+        <IconPlus size={15} /> New book
       </button>
-      <button type="button" className="btn btn-quiet" onClick={() => open("import")}>
-        <IconDownload size={16} /> Import
+      <button type="button" className="btn btn-text" onClick={() => open("import")}>
+        Import
       </button>
 
-      <dialog ref={dialog} className="sheet" onClose={() => setMode(null)}>
-        <form onSubmit={submit} className="sheet-form">
-          <div className="sheet-head">
-            <div>
-              <p className="eyebrow">{mode === "new" ? "A new book" : "Bring a manuscript"}</p>
-              <h2>{mode === "new" ? "Start from nothing" : "Import a source"}</h2>
+      <dialog ref={dialog} className="modal" onClose={() => setMode(null)}>
+        {mode && (
+          <form onSubmit={submit} className="modal-form">
+            <div className="modal-head">
+              <h2>{mode === "new" ? "New book" : "Import a manuscript"}</h2>
+              <button type="button" className="ghost-icon" onClick={close} aria-label="Close">
+                <IconX size={18} />
+              </button>
             </div>
-            <button type="button" className="icon-btn lg" onClick={close} aria-label="Close">
-              <IconX size={16} />
-            </button>
-          </div>
 
-          {mode === "import" && (
-            <>
+            {mode === "import" && (
+              <>
+                <label className="field">
+                  <span>File or folder</span>
+                  <input
+                    type="text"
+                    value={source}
+                    onChange={(event) => setSource(event.target.value)}
+                    placeholder="/path/to/manuscript.source"
+                    autoComplete="off"
+                  />
+                </label>
+                <label className="field">
+                  <span>Or paste the text</span>
+                  <textarea
+                    rows={5}
+                    value={pasted}
+                    onChange={(event) => setPasted(event.target.value)}
+                    placeholder="@@CHAPTER|CHAPTER ONE|Title|"
+                  />
+                </label>
+              </>
+            )}
+
+            <div className="field-row">
               <label className="field">
-                <span>File or project folder</span>
-                <input
-                  type="text"
-                  value={source}
-                  onChange={(event) => setSource(event.target.value)}
-                  placeholder="/path/to/manuscript.source"
-                  autoComplete="off"
-                />
+                <span>Title</span>
+                <input type="text" value={title} onChange={(event) => setTitle(event.target.value)} autoComplete="off" />
               </label>
+              <label className="field">
+                <span>Author</span>
+                <input type="text" value={author} onChange={(event) => setAuthor(event.target.value)} autoComplete="off" />
+              </label>
+            </div>
+
+            {error && <p className="form-error">{error}</p>}
+
+            <div className="modal-row">
+              <button type="button" className="text-action" onClick={close}>
+                Cancel
+              </button>
+              <div className="modal-actions">
+                <button
+                  type="submit"
+                  className="btn btn-solid"
+                  disabled={pending || (mode === "new" ? !title.trim() : !source.trim() && !pasted.trim())}
+                >
+                  {pending ? "Working…" : mode === "new" ? "Create" : "Import"}
+                </button>
+              </div>
+            </div>
+
+            {mode === "import" && (
               <p className="note">
-                A <code>@@</code> annotation file, a Markdown section, or a folder with a <code>book.yaml</code>.
+                <IconDownload size={13} /> Reads <code>@@</code> files, Markdown, and folders with a{" "}
+                <code>book.yaml</code>.
               </p>
-              <label className="field">
-                <span>Or paste the manuscript</span>
-                <textarea
-                  rows={5}
-                  value={pasted}
-                  onChange={(event) => setPasted(event.target.value)}
-                  placeholder="Paste @@PROSE … @@END text here"
-                />
-              </label>
-            </>
-          )}
-
-          <div className="field-row">
-            <label className="field">
-              <span>Title</span>
-              <input type="text" value={title} onChange={(event) => setTitle(event.target.value)} autoComplete="off" />
-            </label>
-            <label className="field">
-              <span>Author</span>
-              <input type="text" value={author} onChange={(event) => setAuthor(event.target.value)} autoComplete="off" />
-            </label>
-          </div>
-
-          {error && <p className="form-error">{error}</p>}
-
-          <div className="sheet-actions">
-            <button type="button" className="btn btn-quiet" onClick={close}>
-              Cancel
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={pending || (mode === "new" ? !title.trim() : !source.trim() && !pasted.trim())}>
-              {pending ? "Working…" : mode === "new" ? "Create book" : "Import manuscript"}
-            </button>
-          </div>
-        </form>
+            )}
+          </form>
+        )}
       </dialog>
     </>
   );

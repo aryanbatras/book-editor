@@ -122,6 +122,7 @@ export async function createBook(input: {
     edition: "",
     language: "en",
     description: "",
+    coverSeed: "",
     design: defaultDesign(title),
     sections: input.sections ?? [
       {
@@ -184,6 +185,7 @@ export async function listBooks(): Promise<BookSummary[]> {
         subtitle: book.subtitle,
         author: book.author,
         description: book.description,
+        coverSeed: book.coverSeed,
         sections: book.sections.length,
         chapters: book.sections.filter((section) => section.kind === "chapter").length,
         words: bookWords(book),
@@ -196,6 +198,7 @@ export async function listBooks(): Promise<BookSummary[]> {
         subtitle: "",
         author: "",
         description: "",
+        coverSeed: "",
         sections: 0,
         chapters: 0,
         words: 0,
@@ -271,6 +274,7 @@ export function normaliseBook(raw: Partial<Book>): Book {
     edition: String(raw.edition ?? ""),
     language: String(raw.language ?? "en"),
     description: String(raw.description ?? ""),
+    coverSeed: String(raw.coverSeed ?? ""),
     design: {
       trim: { ...base.trim, ...(design.trim ?? {}) },
       margins: { ...base.margins, ...(design.margins ?? {}) },
@@ -371,6 +375,7 @@ async function migrate(entry: LibraryEntry): Promise<Book> {
     edition: data.book.edition,
     language: data.book.language || "en",
     description: "",
+    coverSeed: "",
     design,
     sections,
     createdAt: now,

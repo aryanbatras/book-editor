@@ -3,22 +3,71 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { IconArrowLeft, IconChevronDown, IconCopy, IconDownload, IconEye, IconLayers, IconPen, IconPlus, IconTrash, IconX } from "./icons";
-import { SectionPreview } from "./SectionPreview";
 import {
-  BLOCK_KINDS,
-  GROUP_LABELS,
-  GROUP_ORDER,
-  bookWords,
-  sectionInfo,
-  sectionName,
-  sectionWords,
-  SECTION_KINDS,
-} from "@/lib/model";
+  IconArrowLeft,
+  IconChevronDown,
+  IconEye,
+  IconLayers,
+  IconPen,
+  IconPlus,
+  IconX,
+} from "./icons";
+import { SectionPreview } from "./SectionPreview";
+import { BLOCK_KINDS, GROUP_LABELS, GROUP_ORDER, bookWords, sectionInfo, sectionName, sectionWords, SECTION_KINDS } from "@/lib/model";
 import type { Block, BlockKind, Book, Section, SectionGroup, SectionKind } from "@/lib/model";
 import { newBlock } from "@/lib/ids";
 
-type SaveState = "saved" | "saving" | "error" | "offline";
+type BuildResult = { docx: string; pdf: string | null; pages: number | null; warnings: string[] };
+type TreeNode = { section: Section; children: TreeNode[] };
+
+const MAJOR: SectionKind[] = [
+  "dedication",
+  "epigraph",
+  "foreword",
+  "preface",
+  "acknowledgements",
+  "introduction",
+  "prologue",
+  "part",
+  "chapter",
+  "epilogue",
+  "afterword",
+  "appendix",
+  "glossary",
+  "bibliography",
+  "index",
+  "about_author",
+];
+
+function treeOf(sections: Section[]): TreeNode[] {
+  const nodes: TreeNode[] = [];
+  let part: TreeNode | null = null;
+  let holder: TreeNode | null = null;
+
+  for (const section of sections) {
+    if (section.kind === "part") {
+      part = { section, children: [] };
+      holder = part;
+      nodes.push(part);
+      continue;
+    }
+    if (section.kind === "chapter") {
+      const chapter: TreeNode = { section, children: [] };
+      if (part) part.children.push(chapter);
+      else nodes.push(chapter);
+      holder = chapter;
+      continue;
+    }
+    if (MAJOR.includes(section.kind)) {
+      holder = { section, children: [] };
+      nodes.push(holder);
+      continue;
+    }
+    if (holder) holder.children.push({ section, children: [] });
+    else nodes.push({ section, children: [] });
+  }
+  return nodes;
+}
 
 function AutoText({
   value,
@@ -53,49 +102,6 @@ function AutoText({
   );
 }
 
-function SectionRow({
-  section,
-  active,
-  onSelect,
-  onMove,
-  onDuplicate,
-  onRemove,
-}: {
-  section: Section;
-  active: boolean;
-  onSelect: () => void;
-  onMove: (direction: "up" | "down") => void;
-  onDuplicate: () => void;
-  onRemove: () => void;
-}) {
-  const info = sectionInfo(section.kind);
-  return (
-    <li className={`rail-item ${active ? "is-active" : ""}`}>
-      <button type="button" className="rail-item-main" onClick={onSelect} aria-current={active ? "true" : undefined}>
-        <span className={`rail-dot rail-dot-${info.group}`} aria-hidden />
-        <span className="rail-item-text">
-          <span className="rail-item-kind">{section.label || info.label}</span>
-          {section.title && <span className="rail-item-title">{section.title}</span>}
-        </span>
-      </button>
-      <span className="rail-item-actions">
-        <button type="button" className="icon-btn" title="Move up" onClick={() => onMove("up")}>
-          <IconChevronDown size={14} className="flip" />
-        </button>
-        <button type="button" className="icon-btn" title="Move down" onClick={() => onMove("down")}>
-          <IconChevronDown size={14} />
-        </button>
-        <button type="button" className="icon-btn" title="Duplicate" onClick={onDuplicate}>
-          <IconCopy size={14} />
-        </button>
-        <button type="button" className="icon-btn danger" title="Delete" onClick={onRemove}>
-          <IconTrash size={14} />
-        </button>
-      </span>
-    </li>
-  );
-}
-
 export function Workspace({ slug, initialBook }: { slug: string; initialBook: Book }) {
   const [book, setBook] = useState<Book>(initialBook);
   const [activeId, setActiveId] = useState<string>(
@@ -104,9 +110,17 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
       "",
   );
   const [mode, setMode] = useState<"write" | "read">("write");
-  const [saveState, setSaveState] = useState<SaveState>("saved");
+  const [railOpen, setRailOpen] = useState(true);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [buildOpen, setBuildOpen] = useState(false);
   const [addGroup, setAddGroup] = useState<SectionGroup | null>(null);
-  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+
+  const [building, setBuilding] = useState(false);
+  const [buildResult, setBuildResult] = useState<BuildResult | null>(null);
+  const [buildError, setBuildError] = useState<string | null>(null);
+  const [buildFormat, setBuildFormat] = useState<"both" | "docx" | "pdf">("both");
+  const buildDialog = useRef<HTMLDialogElement>(null);
 
   const bookRef = useRef(book);
   const dirty = useRef<Set<string>>(new Set());
@@ -119,13 +133,15 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
 
   const active = book.sections.find((section) => section.id === activeId) ?? book.sections[0];
 
-  const groups = useMemo(() => {
-    return GROUP_ORDER.map((group) => ({
-      group,
-      label: GROUP_LABELS[group],
-      sections: book.sections.filter((section) => sectionInfo(section.kind).group === group),
-    }));
-  }, [book.sections]);
+  const groups = useMemo(
+    () =>
+      GROUP_ORDER.map((group) => ({
+        group,
+        label: GROUP_LABELS[group],
+        nodes: treeOf(book.sections.filter((section) => sectionInfo(section.kind).group === group)),
+      })),
+    [book.sections],
+  );
 
   const flush = useCallback(async (): Promise<void> => {
     if (timer.current) {
@@ -159,29 +175,24 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
             }),
           });
           if (!response.ok) throw new Error("save failed");
+          setSaveError(false);
         } catch {
           dirty.current.add(section.id);
-          setSaveState("error");
+          setSaveError(true);
         }
       }
     })();
     inFlight.current = run;
     await run;
     inFlight.current = null;
-    if (dirty.current.size) {
-      setSaveState("saving");
-      timer.current = setTimeout(() => void flush(), 1500);
-    } else {
-      setSaveState("saved");
-    }
+    if (dirty.current.size) timer.current = setTimeout(() => void flush(), 2000);
   }, [slug]);
 
   const queueSave = useCallback(
     (id: string) => {
       dirty.current.add(id);
-      setSaveState("saving");
       if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => void flush(), 900);
+      timer.current = setTimeout(() => void flush(), 800);
     },
     [flush],
   );
@@ -190,6 +201,10 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
+  }, []);
+
+  useEffect(() => {
+    if (window.innerWidth < 900) setRailOpen(false);
   }, []);
 
   useEffect(() => {
@@ -202,16 +217,6 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [flush]);
-
-  useEffect(() => {
-    if (saveState !== "saving") return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [saveState]);
 
   function updateSection(id: string, patch: Partial<Section>): void {
     setBook((current) => ({
@@ -266,21 +271,28 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      setSaveState("error");
+      setSaveError(true);
       return;
     }
     setBook(payload.book as Book);
-    dirty.current.clear();
-    setSaveState("saved");
+    setSaveError(false);
     if (typeof payload.sectionId === "string" && payload.sectionId) {
       setActiveId(payload.sectionId);
       setMode("write");
     }
   }
 
-  async function addSection(kind: SectionKind): Promise<void> {
+  async function addSection(kind: SectionKind, afterId?: string): Promise<void> {
     setAddGroup(null);
-    await structure({ action: "add", kind, afterId: active?.id });
+    await structure({ action: "add", kind, afterId });
+  }
+
+  async function addChild(node: TreeNode): Promise<void> {
+    const kind: SectionKind = node.section.kind === "chapter" ? "piece" : "chapter";
+    const afterId = node.children.length
+      ? node.children[node.children.length - 1].section.id
+      : node.section.id;
+    await structure({ action: "add", kind, afterId });
   }
 
   async function removeSection(id: string): Promise<void> {
@@ -304,162 +316,204 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
         body: JSON.stringify(changes),
       });
       if (!response.ok) throw new Error("save failed");
-      setSaveState("saved");
     } catch {
-      setSaveState("error");
+      setSaveError(true);
+    }
+  }
+
+  function openBuild(): void {
+    setBuildOpen(true);
+    buildDialog.current?.showModal();
+  }
+
+  async function runBuild(): Promise<void> {
+    setBuilding(true);
+    setBuildError(null);
+    try {
+      await flush();
+      const response = await fetch(`/api/books/${slug}/build`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ format: buildFormat }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload?.error?.message ?? "The build failed.");
+      setBuildResult(payload as BuildResult);
+    } catch (error) {
+      setBuildError(error instanceof Error ? error.message : "The build failed.");
+    } finally {
+      setBuilding(false);
     }
   }
 
   const words = bookWords(book);
-  const sectionCount = book.sections.length;
-  const base = book.design.basename || "book";
+
+  function renderNode(node: TreeNode, depth = 0): React.ReactNode {
+    const section = node.section;
+    const selected = section.id === active?.id;
+    const isMajor = depth === 0;
+    return (
+      <li key={section.id}>
+        <div className={`tree-row ${isMajor ? "" : "tree-row-minor"} ${selected ? "is-active" : ""}`}>
+          <button
+            type="button"
+            className="tree-main"
+            onClick={() => {
+              setActiveId(section.id);
+              setMode("write");
+            }}
+            aria-current={selected ? "true" : undefined}
+          >
+            {depth < 2 && <span className="tree-kind">{section.label || sectionInfo(section.kind).label}</span>}
+            <span className="tree-title">{section.title || sectionInfo(section.kind).label}</span>
+          </button>
+          <span className="tree-actions">
+            {depth === 0 && (
+              <button type="button" className="ghost-icon" title="Add inside" onClick={() => void addChild(node)}>
+                <IconPlus size={13} />
+              </button>
+            )}
+            <button
+              type="button"
+              className="ghost-icon"
+              title="Move up"
+              onClick={() => void structure({ action: "move", id: section.id, direction: "up" })}
+            >
+              <IconChevronDown size={13} className="flip" />
+            </button>
+            <button
+              type="button"
+              className="ghost-icon"
+              title="Move down"
+              onClick={() => void structure({ action: "move", id: section.id, direction: "down" })}
+            >
+              <IconChevronDown size={13} />
+            </button>
+            <button type="button" className="ghost-icon" title="Delete" onClick={() => void removeSection(section.id)}>
+              <IconX size={13} />
+            </button>
+          </span>
+        </div>
+        {node.children.length > 0 && (
+          <ul className="tree-children">{node.children.map((child) => renderNode(child, depth + 1))}</ul>
+        )}
+      </li>
+    );
+  }
+
+  const trim = book.design.trim;
 
   return (
-    <div className="studio">
+    <div className={`studio ${railOpen ? "" : "rail-closed"} ${inspectorOpen ? "" : "inspector-closed"}`}>
       <aside className="rail" aria-label="Book contents">
-        <div className="rail-head">
-          <Link href="/" className="rail-back">
-            <IconArrowLeft size={15} />
-            Library
+        <div className="rail-top">
+          <Link href="/" className="quiet-link">
+            <IconArrowLeft size={15} /> Library
           </Link>
-          <h1 className="rail-title">{book.title}</h1>
-          <p className="rail-meta">
-            {book.author || "No author"} · {sectionCount} {sectionCount === 1 ? "part" : "parts"} ·{" "}
-            {words.toLocaleString("en-GB")} words
+          <button type="button" className="ghost-icon" onClick={() => setRailOpen(false)} aria-label="Hide contents">
+            <IconX size={16} />
+          </button>
+        </div>
+        <div className="rail-book">
+          <h1>{book.title}</h1>
+          <p>
+            {book.author || "No author"} <span>·</span> {words.toLocaleString("en-GB")} words
           </p>
         </div>
-
         <div className="rail-scroll">
-          {groups.map(({ group, label, sections }) => (
+          {groups.map(({ group, label, nodes }) => (
             <section className="rail-group" key={group}>
               <div className="rail-group-head">
-                <span>{label}</span>
+                <h2>{label}</h2>
                 <button
                   type="button"
-                  className="icon-btn"
-                  title={`Add to ${label.toLowerCase()}`}
+                  className="ghost-icon"
                   onClick={() => setAddGroup((current) => (current === group ? null : group))}
+                  aria-label={`Add to ${label}`}
                 >
                   <IconPlus size={14} />
                 </button>
               </div>
               {addGroup === group && (
-                <div className="add-menu" role="menu">
-                  <div className="add-menu-head">
-                    <span>Add a part</span>
-                    <button type="button" className="icon-btn" onClick={() => setAddGroup(null)} aria-label="Close">
-                      <IconX size={13} />
-                    </button>
-                  </div>
-                  {(Object.values(SECTION_KINDS) as (typeof SECTION_KINDS)[SectionKind][])
+                <div className="add-menu">
+                  {Object.values(SECTION_KINDS)
                     .filter((info) => info.group === group)
                     .map((info) => (
                       <button
                         type="button"
                         key={info.kind}
                         className="add-menu-item"
-                        onClick={() => void addSection(info.kind)}
+                        onClick={() => void addSection(info.kind, active?.id)}
                       >
-                        <span>{info.label}</span>
-                        <small>{info.hint}</small>
+                        {info.label}
                       </button>
                     ))}
                 </div>
               )}
-              {sections.length === 0 ? (
-                <p className="rail-empty">{group === "front" ? "No front matter" : group === "back" ? "No back matter" : "Empty"}</p>
+              {nodes.length === 0 ? (
+                <p className="tree-empty">{group === "back" ? "Nothing yet" : ""}</p>
               ) : (
-                <ul className="rail-list">
-                  {sections.map((section) => (
-                    <SectionRow
-                      key={section.id}
-                      section={section}
-                      active={section.id === active?.id}
-                      onSelect={() => {
-                        setActiveId(section.id);
-                        setMode("write");
-                      }}
-                      onMove={(direction) => void structure({ action: "move", id: section.id, direction })}
-                      onDuplicate={() => void structure({ action: "duplicate", id: section.id })}
-                      onRemove={() => void removeSection(section.id)}
-                    />
-                  ))}
-                </ul>
+                <ul className="tree">{nodes.map((node) => renderNode(node))}</ul>
               )}
             </section>
           ))}
-          {book.sections.length === 0 && (
-            <div className="rail-start">
-              <p>This book has no parts yet.</p>
-              <button type="button" className="btn btn-primary" onClick={() => setAddGroup("body")}>
-                <IconPlus size={16} /> Add a chapter
-              </button>
-            </div>
-          )}
-        </div>
-
-        <div className="rail-foot">
-          <Link href={`/books/${slug}/build`} className="btn btn-quiet btn-block">
-            <IconLayers size={16} /> Design &amp; build
-          </Link>
         </div>
       </aside>
 
-      <main className="canvas">
-        <div className="canvas-bar">
-          <div className="seg" role="group" aria-label="View">
-            <button type="button" aria-pressed={mode === "write"} onClick={() => setMode("write")}>
-              <IconPen size={14} /> Write
-            </button>
-            <button type="button" aria-pressed={mode === "read"} onClick={() => setMode("read")}>
-              <IconEye size={14} /> Read
-            </button>
-          </div>
-
-          <span className={`save-pill ${saveState}`} role="status" aria-live="polite">
-            <span className="save-dot" />
-            {saveState === "saved" ? "Saved to disk" : saveState === "saving" ? "Saving…" : "Not saved — retry"}
-          </span>
-
-          <div className="canvas-bar-actions">
-            <a className="icon-btn lg" href={`/api/books/${slug}/export?kind=book&format=md`} title="Export the book as Markdown">
-              <IconDownload size={17} />
-            </a>
-            <button type="button" className="icon-btn lg inspector-toggle" onClick={() => setInspectorOpen((open) => !open)} title="Details">
+      <main className="stage">
+        <header className="stage-bar">
+          {!railOpen && (
+            <button type="button" className="ghost-icon" onClick={() => setRailOpen(true)} aria-label="Show contents">
               <IconLayers size={17} />
             </button>
-            <Link href={`/books/${slug}/build`} className="btn btn-primary btn-sm">
-              Build
-            </Link>
-          </div>
-        </div>
+          )}
+          <p className="stage-crumb">{active ? sectionName(active) : book.title}</p>
+          {saveError && <span className="stage-error">Not saved</span>}
 
-        <div className="canvas-scroll">
+          <div className="stage-actions">
+            <div className="mode-switch">
+              <button type="button" aria-pressed={mode === "write"} onClick={() => setMode("write")}>
+                Write
+              </button>
+              <button type="button" aria-pressed={mode === "read"} onClick={() => setMode("read")}>
+                Read
+              </button>
+            </div>
+            <button type="button" className="btn btn-solid btn-compact" onClick={openBuild}>
+              Build
+            </button>
+            {!inspectorOpen && (
+              <button type="button" className="ghost-icon" onClick={() => setInspectorOpen(true)} aria-label="Show details">
+                <IconPen size={16} />
+              </button>
+            )}
+          </div>
+        </header>
+
+        <div className="stage-scroll">
           {!active ? (
-            <div className="paper">
-              <div className="empty-state">
-                <h2>Start the book</h2>
-                <p>Add a chapter, a prologue, or a part. Everything is stored as JSON on this machine.</p>
-                <button type="button" className="btn btn-primary" onClick={() => void addSection("chapter")}>
-                  <IconPlus size={16} /> Add Chapter One
-                </button>
-              </div>
+            <div className="stage-empty">
+              <h2>Start the book</h2>
+              <p>Add a chapter, a part, or a preface. Everything stays on this machine as JSON.</p>
+              <button type="button" className="btn btn-solid" onClick={() => void addSection("chapter")}>
+                Add Chapter One
+              </button>
             </div>
           ) : mode === "read" ? (
-            <div className="paper">
+            <article className="book-page">
               <SectionPreview section={active} />
-            </div>
+            </article>
           ) : (
-            <div className="paper paper-write">
+            <div className="write">
               <div className="write-head">
-                <div className="write-head-row">
+                <div className="write-meta">
                   <select
-                    className="kind-select"
+                    className="bare-select"
                     value={active.kind}
                     onChange={(event) => updateSection(active.id, { kind: event.target.value as SectionKind })}
                     aria-label="Section kind"
                   >
-                    {(Object.values(SECTION_KINDS) as (typeof SECTION_KINDS)[SectionKind][]).map((info) => (
+                    {Object.values(SECTION_KINDS).map((info) => (
                       <option key={info.kind} value={info.kind}>
                         {info.label}
                       </option>
@@ -467,13 +521,6 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
                   </select>
                   <span className="write-count">{sectionWords(active).toLocaleString("en-GB")} words</span>
                 </div>
-                <input
-                  className="write-label"
-                  value={active.label}
-                  placeholder={sectionInfo(active.kind).label}
-                  onChange={(event) => updateSection(active.id, { label: event.target.value })}
-                  aria-label="Label"
-                />
                 <input
                   className="write-title"
                   value={active.title}
@@ -484,13 +531,18 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
                 <input
                   className="write-subtitle"
                   value={active.subtitle}
-                  placeholder="Add a subtitle"
+                  placeholder="Subtitle"
                   onChange={(event) => updateSection(active.id, { subtitle: event.target.value })}
                   aria-label="Subtitle"
                 />
               </div>
 
               <div className="write-body">
+                {active.blocks.length === 0 && (
+                  <button type="button" className="write-empty" onClick={() => addBlock("prose")}>
+                    Nothing here yet. Start writing.
+                  </button>
+                )}
                 {active.blocks.map((block, index) => (
                   <div className={`block block-${block.kind}`} key={block.id}>
                     <div className="block-tools">
@@ -505,18 +557,6 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
                           </option>
                         ))}
                       </select>
-                      <button type="button" className="icon-btn" title="Move up" disabled={index === 0} onClick={() => moveBlock(block.id, "up")}>
-                        <IconChevronDown size={13} className="flip" />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        title="Move down"
-                        disabled={index === active.blocks.length - 1}
-                        onClick={() => moveBlock(block.id, "down")}
-                      >
-                        <IconChevronDown size={13} />
-                      </button>
                       {block.kind === "code" && (
                         <input
                           className="block-lang"
@@ -527,8 +567,20 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
                           onChange={(event) => updateBlock(active.id, block.id, { language: event.target.value })}
                         />
                       )}
-                      <button type="button" className="icon-btn danger" title="Delete block" onClick={() => removeBlock(block.id)}>
-                        <IconTrash size={13} />
+                      <button type="button" className="ghost-icon" title="Move up" disabled={index === 0} onClick={() => moveBlock(block.id, "up")}>
+                        <IconChevronDown size={13} className="flip" />
+                      </button>
+                      <button
+                        type="button"
+                        className="ghost-icon"
+                        title="Move down"
+                        disabled={index === active.blocks.length - 1}
+                        onClick={() => moveBlock(block.id, "down")}
+                      >
+                        <IconChevronDown size={13} />
+                      </button>
+                      <button type="button" className="ghost-icon" title="Delete block" onClick={() => removeBlock(block.id)}>
+                        <IconX size={13} />
                       </button>
                     </div>
                     <AutoText
@@ -537,31 +589,22 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
                       onChange={(text) => updateBlock(active.id, block.id, { text })}
                       placeholder={
                         block.kind === "prose"
-                          ? "Write here. Leave an empty line to start a new paragraph."
+                          ? "Write here. Leave a blank line for a new paragraph."
                           : block.kind === "poem"
-                            ? "One line of verse per line."
+                            ? "One line per line"
                             : block.kind === "heading"
                               ? "Heading"
-                              : "Write here."
+                              : block.kind === "code"
+                                ? "Paste code here. It stays exactly as written."
+                                : "Write here."
                       }
                       rows={block.kind === "prose" ? 3 : 2}
                     />
                   </div>
                 ))}
-
-                {active.blocks.length === 0 && (
-                  <button type="button" className="write-empty" onClick={() => addBlock("prose")}>
-                    <span>This {sectionInfo(active.kind).label.toLowerCase()} has no text yet.</span>
-                    <span className="write-empty-cta">Start writing</span>
-                  </button>
-                )}
-
                 <div className="block-add">
-                  <button type="button" className="btn btn-quiet btn-sm" onClick={() => addBlock("prose")}>
-                    <IconPlus size={14} /> Paragraph
-                  </button>
-                  {BLOCK_KINDS.filter((item) => item.kind !== "prose").map((item) => (
-                    <button type="button" key={item.kind} className="chip-btn" onClick={() => addBlock(item.kind)}>
+                  {BLOCK_KINDS.map((item) => (
+                    <button type="button" key={item.kind} className="text-action" onClick={() => addBlock(item.kind)}>
                       {item.label}
                     </button>
                   ))}
@@ -572,23 +615,38 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
         </div>
       </main>
 
-      <aside className={`inspector ${inspectorOpen ? "is-open" : ""}`} aria-label="Details">
+      <aside className="inspector" aria-label="Details">
+        <div className="rail-top">
+          <h2>Details</h2>
+          <button type="button" className="ghost-icon" onClick={() => setInspectorOpen(false)} aria-label="Hide details">
+            <IconX size={16} />
+          </button>
+        </div>
         <div className="inspector-scroll">
           {active && mode === "write" && (
             <>
-              <section className="inspect-block">
-                <h2>This part</h2>
+              <section className="panel-flat">
+                <h3>This part</h3>
+                <label className="field">
+                  <span>Label</span>
+                  <input
+                    type="text"
+                    value={active.label}
+                    placeholder={sectionInfo(active.kind).label}
+                    onChange={(event) => updateSection(active.id, { label: event.target.value })}
+                  />
+                </label>
                 <label className="field">
                   <span>Epigraph</span>
                   <AutoText
                     value={active.epigraph}
                     onChange={(value) => updateSection(active.id, { epigraph: value })}
-                    placeholder="A quotation that opens the part"
+                    placeholder="A quotation"
                     rows={2}
                   />
                 </label>
                 <label className="field">
-                  <span>Epigraph source</span>
+                  <span>Source</span>
                   <input
                     type="text"
                     value={active.epigraphSource}
@@ -603,44 +661,29 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
                     onChange={(value) =>
                       updateSection(active.id, { topics: value.split("\n").map((line) => line.trim()).filter(Boolean) })
                     }
-                    placeholder="I. Wisdom"
                     rows={3}
                   />
                 </label>
-                <TagsEditor
-                  tags={active.tags}
-                  onChange={(tags) => updateSection(active.id, { tags })}
-                />
-                <button type="button" className="btn btn-danger btn-sm btn-block" onClick={() => void removeSection(active.id)}>
-                  <IconTrash size={14} /> Delete this part
+                <TagsEditor tags={active.tags} onChange={(tags) => updateSection(active.id, { tags })} />
+                <button type="button" className="text-action danger" onClick={() => void removeSection(active.id)}>
+                  Delete this part
                 </button>
               </section>
 
-              <section className="inspect-block">
-                <h2>Export this part</h2>
-                <div className="export-row">
-                  <a className="chip-btn" href={`/api/books/${slug}/export?kind=section&format=md&id=${active.id}`}>
-                    Markdown
-                  </a>
-                  <a className="chip-btn" href={`/api/books/${slug}/export?kind=section&format=engine&id=${active.id}`}>
-                    Engine
-                  </a>
-                  <a className="chip-btn" href={`/api/books/${slug}/export?kind=section&format=annotations&id=${active.id}`}>
-                    @@
-                  </a>
-                  <a className="chip-btn" href={`/api/books/${slug}/export?kind=section&format=txt&id=${active.id}`}>
-                    Text
-                  </a>
-                  <a className="chip-btn" href={`/api/books/${slug}/export?kind=section&format=json&id=${active.id}`}>
-                    JSON
-                  </a>
+              <section className="panel-flat">
+                <h3>Export this part</h3>
+                <div className="text-row">
+                  <a className="text-action" href={`/api/books/${slug}/export?kind=section&format=md&id=${active.id}`}>Markdown</a>
+                  <a className="text-action" href={`/api/books/${slug}/export?kind=section&format=engine&id=${active.id}`}>Engine</a>
+                  <a className="text-action" href={`/api/books/${slug}/export?kind=section&format=annotations&id=${active.id}`}>@@</a>
+                  <a className="text-action" href={`/api/books/${slug}/export?kind=section&format=txt&id=${active.id}`}>Text</a>
                 </div>
               </section>
             </>
           )}
 
-          <section className="inspect-block">
-            <h2>Book details</h2>
+          <section className="panel-flat">
+            <h3>Book</h3>
             <label className="field">
               <span>Title</span>
               <input type="text" value={book.title} onChange={(event) => void patchBookFields({ title: event.target.value })} />
@@ -659,42 +702,95 @@ export function Workspace({ slug, initialBook }: { slug: string; initialBook: Bo
             </label>
             <label className="field">
               <span>Description</span>
-              <AutoText
-                value={book.description}
-                onChange={(value) => void patchBookFields({ description: value })}
-                placeholder="One line for the library shelf"
-                rows={2}
-              />
+              <AutoText value={book.description} onChange={(value) => void patchBookFields({ description: value })} rows={2} />
             </label>
           </section>
 
-          <section className="inspect-block">
-            <h2>The whole book</h2>
-            <div className="export-row">
-              <a className="chip-btn" href={`/api/books/${slug}/export?kind=book&format=md`}>
-                Markdown
-              </a>
-              <a className="chip-btn" href={`/api/books/${slug}/export?kind=book&format=engine`}>
-                Engine
-              </a>
-              <a className="chip-btn" href={`/api/books/${slug}/export?kind=book&format=annotations`}>
-                @@ source
-              </a>
-              <a className="chip-btn" href={`/api/books/${slug}/export?kind=book&format=txt`}>
-                Text
-              </a>
-              <a className="chip-btn" href={`/api/books/${slug}/export?kind=book&format=json`}>
-                JSON
-              </a>
+          <section className="panel-flat">
+            <h3>Export the book</h3>
+            <div className="text-row">
+              <a className="text-action" href={`/api/books/${slug}/export?kind=book&format=md`}>Markdown</a>
+              <a className="text-action" href={`/api/books/${slug}/export?kind=book&format=engine`}>Engine</a>
+              <a className="text-action" href={`/api/books/${slug}/export?kind=book&format=annotations`}>@@ source</a>
+              <a className="text-action" href={`/api/books/${slug}/export?kind=book&format=txt`}>Text</a>
             </div>
-            <p className="note">
-              {base}.md · {base}.txt · {sectionCount} parts
-            </p>
           </section>
-
-          <p className="note">Everything is saved as JSON in this book&apos;s folder. Cmd or Ctrl + S saves now.</p>
         </div>
       </aside>
+
+      <dialog
+        ref={buildDialog}
+        className="modal modal-wide"
+        onClose={() => setBuildOpen(false)}
+      >
+        {buildOpen && (
+          <div className="build-sheet">
+            <div className="modal-head">
+              <h2>Build</h2>
+              <button type="button" className="ghost-icon" onClick={() => buildDialog.current?.close()} aria-label="Close">
+                <IconX size={18} />
+              </button>
+            </div>
+
+            <div className="build-sheet-grid">
+              <div className="build-controls">
+                <p className="build-note">
+                  {book.sections.length} parts · {words.toLocaleString("en-GB")} words · {trim.width} × {trim.height}
+                </p>
+                <div className="build-choice">
+                  {(["both", "docx", "pdf"] as const).map((format) => (
+                    <button
+                      key={format}
+                      type="button"
+                      className="text-action"
+                      aria-pressed={buildFormat === format}
+                      onClick={() => setBuildFormat(format)}
+                    >
+                      {format === "both" ? "DOCX and PDF" : format.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+                <button type="button" className="btn btn-solid" onClick={() => void runBuild()} disabled={building}>
+                  {building ? "Building…" : "Build the book"}
+                </button>
+                {buildError && <p className="form-error">{buildError}</p>}
+                {buildResult && (
+                  <div className="build-done">
+                    <p className="build-pages">{buildResult.pages ? `${buildResult.pages} pages` : "Done"}</p>
+                    {buildResult.warnings.map((warning) => (
+                      <p className="build-warning" key={warning}>{warning}</p>
+                    ))}
+                    <div className="text-row">
+                      <a className="text-action" href={`/api/books/${slug}/download?format=docx`}>Download DOCX</a>
+                      {buildResult.pdf && (
+                        <a className="text-action" href={`/api/books/${slug}/download?format=pdf`}>Download PDF</a>
+                      )}
+                    </div>
+                  </div>
+                )}
+                <Link href={`/books/${slug}/build`} className="quiet-link build-more">
+                  Design and full build page
+                </Link>
+              </div>
+
+              <div className="build-preview">
+                <p className="build-preview-head">
+                  <IconEye size={14} /> Page preview
+                </p>
+                <div
+                  className="page-sim"
+                  style={{
+                    aspectRatio: `${{ "5in": 5, "5.5in": 5.5, "6in": 6, "148mm": 5.83, "210mm": 8.27 }[trim.width] ?? 5} / ${{ "8in": 8, "8.5in": 8.5, "9in": 9, "210mm": 8.27, "297mm": 11.69 }[trim.height] ?? 8}`,
+                  }}
+                >
+                  {active ? <SectionPreview section={active} /> : <p>No part yet.</p>}
+                </div>
+                <p className="build-preview-note">Approximate page. The build sets the exact type.</p>
+              </div>
+            </div>
+          </div>
+        )}
+      </dialog>
     </div>
   );
 }
@@ -705,16 +801,13 @@ function TagsEditor({ tags, onChange }: { tags: string[]; onChange: (tags: strin
     <div className="field">
       <span>Tags</span>
       {tags.length > 0 && (
-        <ul className="tag-list">
+        <div className="tag-row">
           {tags.map((tag) => (
-            <li key={tag}>
-              {tag}
-              <button type="button" aria-label={`Remove ${tag}`} onClick={() => onChange(tags.filter((item) => item !== tag))}>
-                <IconX size={11} />
-              </button>
-            </li>
+            <button type="button" className="tag" key={tag} onClick={() => onChange(tags.filter((item) => item !== tag))}>
+              {tag} ×
+            </button>
           ))}
-        </ul>
+        </div>
       )}
       <form
         className="tag-form"
@@ -726,18 +819,8 @@ function TagsEditor({ tags, onChange }: { tags: string[]; onChange: (tags: strin
           setValue("");
         }}
       >
-        <input
-          type="text"
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          placeholder="Add a tag"
-          aria-label="Add a tag"
-        />
-        <button type="submit" disabled={!value.trim()}>
-          Add
-        </button>
+        <input type="text" value={value} onChange={(event) => setValue(event.target.value)} placeholder="Add a tag" aria-label="Add a tag" />
       </form>
     </div>
   );
 }
-

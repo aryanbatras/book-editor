@@ -94,6 +94,7 @@ export type Book = {
   edition: string;
   language: string;
   description: string;
+  coverSeed: string;
   design: Design;
   sections: Section[];
   createdAt: string;
@@ -106,6 +107,7 @@ export type BookSummary = {
   subtitle: string;
   author: string;
   description: string;
+  coverSeed: string;
   sections: number;
   chapters: number;
   words: number;
